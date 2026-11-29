@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GetHired — Lacak Lamaran Kerja Tanpa Drama Spreadsheet</title>
+  <meta
+    name="description"
+    content="Aplikasi mobile job tracker 100% offline dengan SQLite, status kustom, timeline progres, dan export CSV. Dibangun untuk Android & iOS."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Subtle architectural coordinate backdrop (echoing spreadsheet grid left behind) -->
+  <div class="grid-backdrop" aria-hidden="true"></div>
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <!-- Top Utility Header -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand" aria-label="GetHired Home">
+        <span class="brand-mark">
+          <span class="brand-glyph"></span>
+        </span>
+        <span class="brand-name">GetHired<span class="brand-dot">.</span></span>
+        <span class="brand-tag mono">v1.0 MVP</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="#compare" data-i18n="nav.compare">Excel vs App</a>
+        <a href="#dossier" data-i18n="nav.features">Spesifikasi</a>
+        <a href="#manifesto" data-i18n="nav.privacy">Prinsip Offline</a>
+        <a href="#install" data-i18n="nav.install">Pasang</a>
+      </nav>
+
+      <div class="topbar-controls">
+        <button
+          type="button"
+          id="langToggle"
+          class="control-pill mono"
+          aria-label="Ganti bahasa"
+          title="Switch Language (ID / EN)"
+        >
+          <span class="lang-active" id="langLabel">ID</span>
+          <span class="ctrl-sep">/</span>
+          <span class="lang-inactive" id="langOther">EN</span>
+        </button>
+
+        <button
+          type="button"
+          id="themeToggle"
+          class="control-icon"
+          aria-label="Ganti tema gelap atau terang"
+          title="Toggle Dark / Light Mode"
+        >
+          <svg id="iconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path><path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path><path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg id="iconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+
+        <a
+          href="https://github.com/ZeroCG01/GetHired"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="cta-mini"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+          <span data-i18n="nav.github">GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- SECTION 1: EDITORIAL ASYMMETRIC HERO + LIVE INTERACTIVE PHONE -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <!-- Left: Editorial Copy -->
+        <div class="hero-copy">
+          <div class="eyebrow mono">
+            <span class="pulse-dot"></span>
+            <span data-i18n="hero.eyebrow">REACT NATIVE · SQLITE LOKAL · ANDROID &amp; iOS</span>
+          </div>
+
+          <h1 class="hero-title">
+            <span data-i18n="hero.titleLine1">Lacak lamaran kerja</span>
+            <span class="title-serif-wrap">
+              <span data-i18n="hero.titleLine2">tanpa</span>
+              <em class="serif-accent" data-i18n="hero.titleAccent">drama</em>
+            </span>
+            <span class="strike-sheet">
+              <span data-i18n="hero.titleLine3">spreadsheet.</span>
+              <span class="cell-ref mono">ROW 47:E</span>
+            </span>
+          </h1>
+
+          <p class="hero-subtitle" data-i18n="hero.subtitle">
+            Berhenti mencubit layar HP demi mengedit sel Excel yang sempit. GetHired mencatat perusahaan, sumber lowongan, rentang gaji, hingga riwayat interview dalam kurang dari 30 detik — 100% offline di memorimu sendiri.
+          </p>
+
+          <div class="hero-actions">
+            <a href="#install" class="btn-primary">
+              <span data-i18n="hero.ctaPrimary">Coba &amp; Build APK</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path>
+              </svg>
+            </a>
+            <a href="https://github.com/ZeroCG01/GetHired" target="_blank" rel="noopener noreferrer" class="btn-secondary">
+              <span data-i18n="hero.ctaSecondary">Lihat Source Code</span>
+            </a>
+          </div>
+
+          <!-- Architectural telemetry strip -->
+          <div class="spec-strip">
+            <div class="spec-item">
+              <span class="spec-val mono">&lt; 30s</span>
+              <span class="spec-label" data-i18n="hero.spec1">Catat 1 lamaran baru</span>
+            </div>
+            <div class="spec-divider"></div>
+            <div class="spec-item">
+              <span class="spec-val mono">100%</span>
+              <span class="spec-label" data-i18n="hero.spec2">Offline SQLite lokal</span>
+            </div>
+            <div class="spec-divider"></div>
+            <div class="spec-item">
+              <span class="spec-val mono">ID / EN</span>
+              <span class="spec-label" data-i18n="hero.spec3">Dwi-bahasa &amp; 2 tema</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Interactive Mobile Simulator -->
+        <div class="hero-stage">
+          <div class="stage-annotation mono">
+            <span class="anno-arrow">↘</span>
+            <span data-i18n="hero.demoHint">COBA TAP BADGE STATUS DI DALAM HP INI</span>
+          </div>
+
+          <div class="phone-chassis" role="region" aria-label="Simulasi interaktif aplikasi GetHired">
+            <div class="phone-notch">
+              <span class="notch-speaker"></span>
+              <span class="notch-cam"></span>
+            </div>
+
+            <div class="phone-screen">
+              <!-- Phone Status Bar -->
+              <div class="phone-statusbar mono">
+                <span>21:15</span>
+                <span class="phone-status-right">5G · 94%</span>
+              </div>
+
+              <!-- App Header inside phone -->
+              <div class="app-header">
+                <div>
+                  <div class="app-brand">GetHired<span class="app-dot"></span></div>
+                  <div class="app-summary mono" id="phoneSummary">6 Lamaran · 5 Aktif</div>
+                </div>
+                <div class="app-rate-chip mono" id="phoneRateChip" title="Response Rate">
+                  <span class="rate-dot"></span>
+                  <span id="phoneRateVal">83%</span>
+                </div>
+              </div>
+
+              <!-- Segmented Tabs inside phone -->
+              <div class="app-tabs" role="tablist">
+                <button type="button" class="app-tab active" data-tab="ALL">
+                  <span data-i18n="phone.all">Semua</span> <span class="tab-n mono" id="countAll">6</span>
+                </button>
+                <button type="button" class="app-tab" data-tab="ACTIVE">
+                  <span data-i18n="phone.active">Aktif</span> <span class="tab-n mono" id="countActive">5</span>
+                </button>
+                <button type="button" class="app-tab" data-tab="COMPLETED">
+                  <span data-i18n="phone.done">Selesai</span> <span class="tab-n mono" id="countDone">1</span>
+                </button>
+              </div>
+
+              <!-- Cards List inside phone -->
+              <div class="app-list" id="phoneCardList">
+                <!-- Populated dynamically by app.js -->
+              </div>
+
+              <!-- In-phone Quick Status Picker Bottom Sheet -->
+              <div class="phone-sheet-backdrop" id="phoneSheetBackdrop" hidden>
+                <div class="phone-sheet" role="dialog" aria-modal="true" aria-labelledby="sheetCompanyName">
+                  <div class="sheet-handle"></div>
+                  <div class="sheet-header">
+                    <div>
+                      <div class="sheet-title" data-i18n="phone.changeStatus">Ubah Status</div>
+                      <div class="sheet-sub" id="sheetCompanyName">Unilever</div>
+                    </div>
+                    <button type="button" class="sheet-close" id="closeSheetBtn" aria-label="Tutup">✕</button>
+                  </div>
+                  <div class="sheet-options" id="sheetOptions">
+                    <!-- Populated dynamically -->
+                  </div>
+                </div>
+              </div>
+
+              <!-- Phone Bottom Nav -->
+              <div class="phone-nav">
+                <span class="pnav-item active" data-i18n="phone.navJobs">Lamaran</span>
+                <span class="pnav-item" data-i18n="phone.navStats">Statistik</span>
+                <span class="pnav-item" data-i18n="phone.navSettings">Pengaturan</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MARQUEE / SOURCE TICKER (Utilitarian Data Ribbon) -->
+    <section class="source-ribbon" aria-label="Sumber lowongan yang didukung">
+      <div class="container ribbon-inner mono">
+        <span class="ribbon-label" data-i18n="ribbon.label">SATU TEMPAT UNTUK SEMUA PORTAL:</span>
+        <div class="ribbon-tags">
+          <span>LinkedIn</span>
+          <span>Jobstreet</span>
+          <span>Glints</span>
+          <span>Kalibrr</span>
+          <span>Indeed</span>
+          <span>Karirhub</span>
+          <span>Referral</span>
+          <span>Website Perusahaan</span>
+          <span class="ribbon-accent">+ Custom</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: INTERACTIVE BEFORE VS AFTER (SPREADSHEET CHAOS VS GETHIRED) -->
+    <section class="compare-section" id="compare">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="section-kicker mono">00 / <span data-i18n="compare.kicker">MASALAH NYATA</span></div>
+          <h2 class="section-title">
+            <span data-i18n="compare.title1">Excel hebat di laptop,</span>
+            <em class="serif-accent" data-i18n="compare.titleAccent">menyiksa</em>
+            <span data-i18n="compare.title2">di layar 6 inci.</span>
+          </h2>
+          <p class="section-desc" data-i18n="compare.desc">
+            Geser pembanding di bawah untuk melihat bedanya membuka tabel <code>lamaran_final_v3.xlsx</code> saat di kereta versus membuka GetHired.
+          </p>
+        </div>
+
+        <div class="comparator-wrap reveal">
+          <div class="comparator-stage" id="comparatorStage">
+            <!-- UNDERLAY (AFTER: GetHired Clean View) -->
+            <div class="comp-layer comp-after">
+              <div class="comp-badge comp-badge-right mono">
+                <span class="badge-dot cyan"></span>
+                <span data-i18n="compare.afterLabel">GETHIRED · MOBILE-FIRST</span>
+              </div>
+              <div class="after-showcase">
+                <div class="after-card">
+                  <div class="ac-top">
+                    <div>
+                      <strong>Unilever</strong>
+                      <span>Marketing Manager</span>
+                    </div>
+                    <span class="pill pill-purple">Screening ▾</span>
+                  </div>
+                  <div class="ac-bot mono">
+                    <span>LinkedIn · Jakarta (Hybrid)</span>
+                    <span class="ac-sal">Rp 12jt – 15jt</span>
+                  </div>
+                </div>
+                <div class="after-card">
+                  <div class="ac-top">
+                    <div>
+                      <strong>Siloam Hospitals</strong>
+                      <span>Registered Nurse</span>
+                    </div>
+                    <span class="pill pill-emerald">Offering ▾</span>
+                  </div>
+                  <div class="ac-bot mono">
+                    <span>Jobstreet · Bandung (WFO)</span>
+                    <span class="ac-sal">Rp 7jt – 9jt</span>
+                  </div>
+                </div>
+                <div class="after-card">
+                  <div class="ac-top">
+                    <div>
+                      <strong>Ruangguru</strong>
+                      <span>Content Specialist</span>
+                    </div>
+                    <span class="pill pill-amber">Interview ▾</span>
+                  </div>
+                  <div class="ac-bot mono">
+                    <span>Referral · Surabaya (Remote)</span>
+                    <span class="ac-sal">Rp 8jt – 10jt</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- OVERLAY (BEFORE: Cramped Spreadsheet Chaos) -->
+            <div class="comp-layer comp-before" id="compBeforeLayer">
+              <div class="comp-badge comp-badge-left mono">
+                <span class="badge-dot red"></span>
+                <span data-i18n="compare.beforeLabel">LAMARAN_FINAL_V3.XLSX</span>
+              </div>
+              <div class="excel-chaos mono" aria-hidden="true">
+                <div class="xl-bar">fx =IF(D2="Interview","Follow up?",#REF!)</div>
+                <table class="xl-table">
+                  <thead>
+                    <tr>
+                      <th></th><th>A: Company</th><th>B: Role</th><th>C: Status</th><th>D: Date</th><th>E: Salary</th><th>F: Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="xl-num">1</td><td>PT Unilever Ind...</td><td>Mktg Mgr</td><td>scrning??</td><td>4/3/26</td><td>12000000</td><td>lupa linknya</td>
+                    </tr>
+                    <tr>
+                      <td class="xl-num">2</td><td>Accenture</td><td>Acct Exec</td><td>applied</td><td>02-03</td><td>#######</td><td>hr belum bls</td>
+                    </tr>
+                    <tr>
+                      <td class="xl-num">3</td><td>Siloam Hosp</td><td>Nurse</td><td>OFFER!!</td><td>Feb 18</td><td>7-9jt/bln</td><td>cek email!!</td>
+                    </tr>
+                    <tr>
+                      <td class="xl-num">4</td><td>Bank Mandiri</td><td>RM</td><td>#N/A</td><td>28/02/26</td><td>-</td><td>dobel apply?</td>
+                    </tr>
+                    <tr>
+                      <td class="xl-num">5</td><td>Ruangguru</td><td>Content Sp...</td><td>intvw user</td><td>12 Feb</td><td>8jt-10jt</td><td>gmeet jam 2</td>
+                    </tr>
+                    <tr>
+                      <td class="xl-num">6</td><td>IKEA Indo</td><td>Sales Assoc</td><td>ditolak :(</td><td>30/1</td><td>5.500.000</td><td>email auto</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div class="xl-scroll-hint">← scroll horizontal 840px →</div>
+              </div>
+            </div>
+
+            <!-- Draggable Handle -->
+            <div class="comp-handle" id="compHandle" role="slider" aria-label="Geser pembanding Excel dan GetHired" aria-valuemin="10" aria-valuemax="90" aria-valuenow="50" tabindex="0">
+              <div class="comp-line"></div>
+              <div class="comp-knob">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="m9 18-6-6 6-6"></path><path d="m15 6 6 6-6 6"></path>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="comp-quick-btns mono">
+            <button type="button" class="comp-btn" data-pos="88" data-i18n="compare.showBefore">Lihat Kekacauan Excel</button>
+            <button type="button" class="comp-btn" data-pos="50" data-i18n="compare.showSplit">Bandingkan 50/50</button>
+            <button type="button" class="comp-btn" data-pos="12" data-i18n="compare.showAfter">Lihat GetHired</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: ARCHITECTURAL FEATURE DOSSIER (01-05 INTERACTIVE LEDGER) -->
+    <section class="dossier-section" id="dossier">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="section-kicker mono">01 — 05 / <span data-i18n="dossier.kicker">DOKUMENTASI FITUR</span></div>
+          <h2 class="section-title">
+            <span data-i18n="dossier.title1">Dirancang tajam,</span>
+            <em class="serif-accent" data-i18n="dossier.titleAccent">tanpa</em>
+            <span data-i18n="dossier.title2">fitur gimik.</span>
+          </h2>
+          <p class="section-desc" data-i18n="dossier.desc">
+            Setiap fitur di GetHired lahir dari kebiasaan nyata pencari kerja. Klik setiap modul di sebelah kiri untuk langsung mengujinya.
+          </p>
+        </div>
+
+        <div class="dossier-grid reveal">
+          <!-- Left: Interactive Index List -->
+          <div class="dossier-index" role="tablist" aria-label="Modul fitur GetHired">
+            <button type="button" class="dossier-row active" data-module="0" role="tab" aria-selected="true">
+              <span class="row-num mono">01</span>
+              <div class="row-text">
+                <h3 data-i18n="dossier.m1Title">Input &lt; 30 Detik + Anti-Dobel</h3>
+                <p data-i18n="dossier.m1Desc">5 field inti langsung terbuka. Deteksi otomatis jika perusahaan &amp; posisi sudah pernah kamu lamar.</p>
+              </div>
+              <span class="row-arrow mono">→</span>
+            </button>
+
+            <button type="button" class="dossier-row" data-module="1" role="tab" aria-selected="false">
+              <span class="row-num mono">02</span>
+              <div class="row-text">
+                <h3 data-i18n="dossier.m2Title">Status Kustom &amp; 8 Preset Warna</h3>
+                <p data-i18n="dossier.m2Desc">Tambah tahap sendiri seperti MCU atau Background Check, lengkap dengan warna adaptif Dark/Light.</p>
+              </div>
+              <span class="row-arrow mono">→</span>
+            </button>
+
+            <button type="button" class="dossier-row" data-module="2" role="tab" aria-selected="false">
+              <span class="row-num mono">03</span>
+              <div class="row-text">
+                <h3 data-i18n="dossier.m3Title">Timeline Riwayat Progres</h3>
+                <p data-i18n="dossier.m3Desc">Setiap perpindahan status otomatis terekam menjadi linimasa lengkap dengan tanggal &amp; catatan.</p>
+              </div>
+              <span class="row-arrow mono">→</span>
+            </button>
+
+            <button type="button" class="dossier-row" data-module="3" role="tab" aria-selected="false">
+              <span class="row-num mono">04</span>
+              <div class="row-text">
+                <h3 data-i18n="dossier.m4Title">Response Rate &amp; Efektivitas Sumber</h3>
+                <p data-i18n="dossier.m4Desc">Ketahui platform mana yang benar-benar membalas lamaranmu — bukan sekadar menumpuk angka.</p>
+              </div>
+              <span class="row-arrow mono">→</span>
+            </button>
+
+            <button type="button" class="dossier-row" data-module="4" role="tab" aria-selected="false">
+              <span class="row-num mono">05</span>
+              <div class="row-text">
+                <h3 data-i18n="dossier.m5Title">Export CSV Siap Excel</h3>
+                <p data-i18n="dossier.m5Desc">Data lokal bukan berarti terkunci. Ekspor ke CSV ber-BOM UTF-8 kapan saja ke Drive atau WhatsApp.</p>
+              </div>
+              <span class="row-arrow mono">→</span>
+            </button>
+          </div>
+
+          <!-- Right: Live Interactive Preview Stage -->
+          <div class="dossier-stage">
+            <div class="stage-chrome mono">
+              <span class="chrome-dots"><i></i><i></i><i></i></span>
+              <span id="stagePath">module://01-fast-entry</span>
+              <span class="chrome-live">INTERACTIVE</span>
+            </div>
+
+            <div class="stage-body">
+              <!-- PANEL 0: Fast Entry + Duplicate Detector -->
+              <div class="stage-panel active" data-panel="0">
+                <div class="mini-label mono" data-i18n="demo0.hint">COBA KETIK "Unilever" &amp; "Marketing Manager"</div>
+                <div class="mini-form">
+                  <div class="mf-field">
+                    <label for="demoCompany" data-i18n="demo0.company">Nama Perusahaan *</label>
+                    <input id="demoCompany" type="text" value="Unilever" autocomplete="off" />
+                  </div>
+                  <div class="mf-field">
+                    <label for="demoRole" data-i18n="demo0.role">Posisi *</label>
+                    <input id="demoRole" type="text" value="Marketing Manager" autocomplete="off" />
+                  </div>
+                  <div class="dupe-alert" id="demoDupeAlert">
+                    <span class="dupe-icon">!</span>
+                    <span data-i18n="demo0.dupeMsg">Perhatian: Kamu sudah pernah mencatat lamaran untuk perusahaan dan posisi ini!</span>
+                  </div>
+                  <div class="mf-row">
+                    <div class="mf-field">
+                      <label data-i18n="demo0.salary">Rentang Gaji (Auto-format)</label>
+                      <input id="demoSalary" type="text" value="12.000.000" class="mono" />
+                    </div>
+                    <div class="mf-field">
+                      <label data-i18n="demo0.source">Sumber</label>
+                      <div class="mf-pill-val mono">LinkedIn</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PANEL 1: Custom Status Builder -->
+              <div class="stage-panel" data-panel="1">
+                <div class="mini-label mono" data-i18n="demo1.hint">RAKIT STATUS KUSTOMMU SENDIRI</div>
+                <div class="custom-builder">
+                  <div class="builder-preview-box">
+                    <span class="preview-caption mono" data-i18n="demo1.preview">PRATINJAU BADGE</span>
+                    <span class="pill pill-cyan pill-lg" id="customBadgePreview">
+                      <i class="p-dot"></i>
+                      <span id="customBadgeText">Medical Checkup</span>
+                    </span>
+                  </div>
+
+                  <div class="mf-field">
+                    <label for="customStatusInput" data-i18n="demo1.name">Nama Tahapan</label>
+                    <input id="customStatusInput" type="text" value="Medical Checkup" maxlength="24" />
+                  </div>
+
+                  <div class="mf-field">
+                    <label data-i18n="demo1.palette">8 Palet Warna Adaptif (Dark &amp; Light)</label>
+                    <div class="swatch-row" id="swatchRow">
+                      <button type="button" class="swatch active" data-color="cyan" title="Cyan"></button>
+                      <button type="button" class="swatch" data-color="blue" title="Blue"></button>
+                      <button type="button" class="swatch" data-color="purple" title="Purple"></button>
+                      <button type="button" class="swatch" data-color="indigo" title="Indigo"></button>
+                      <button type="button" class="swatch" data-color="emerald" title="Emerald"></button>
+                      <button type="button" class="swatch" data-color="amber" title="Amber"></button>
+                      <button type="button" class="swatch" data-color="orange" title="Orange"></button>
+                      <button type="button" class="swatch" data-color="rose" title="Rose"></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PANEL 2: Vertical Status Timeline -->
+              <div class="stage-panel" data-panel="2">
+                <div class="mini-label mono">SILOAM HOSPITALS · REGISTERED NURSE</div>
+                <ol class="timeline-demo">
+                  <li class="tl-item tl-latest">
+                    <span class="tl-node"></span>
+                    <div class="tl-content">
+                      <div class="tl-head">
+                        <span class="pill pill-emerald">Offering</span>
+                        <span class="tl-date mono">03 Mar 2026</span>
+                      </div>
+                      <p class="tl-note" data-i18n="demo2.n1">"Offering letter diterima! Review benefit asuransi &amp; penempatan Bandung."</p>
+                    </div>
+                  </li>
+                  <li class="tl-item">
+                    <span class="tl-node"></span>
+                    <div class="tl-content">
+                      <div class="tl-head">
+                        <span class="pill pill-amber">Interview</span>
+                        <span class="tl-date mono">25 Feb 2026</span>
+                      </div>
+                      <p class="tl-note" data-i18n="demo2.n2">"Interview user dengan kepala perawat via Google Meet, 45 menit."</p>
+                    </div>
+                  </li>
+                  <li class="tl-item">
+                    <span class="tl-node"></span>
+                    <div class="tl-content">
+                      <div class="tl-head">
+                        <span class="pill pill-purple">Screening</span>
+                        <span class="tl-date mono">21 Feb 2026</span>
+                      </div>
+                      <p class="tl-note" data-i18n="demo2.n3">"HR menghubungi via WhatsApp untuk verifikasi STR aktif."</p>
+                    </div>
+                  </li>
+                  <li class="tl-item">
+                    <span class="tl-node"></span>
+                    <div class="tl-content">
+                      <div class="tl-head">
+                        <span class="pill pill-blue">Applied</span>
+                        <span class="tl-date mono">18 Feb 2026</span>
+                      </div>
+                      <p class="tl-note" data-i18n="demo2.n4">"Lamaran dikirim via Jobstreet."</p>
+                    </div>
+                  </li>
+                </ol>
+              </div>
+
+              <!-- PANEL 3: Analytics & Response Rate -->
+              <div class="stage-panel" data-panel="3">
+                <div class="mini-label mono" data-i18n="demo3.hint">METRIK REAL-TIME DARI SQLITE</div>
+                <div class="stats-demo-grid">
+                  <div class="sd-kpi">
+                    <span class="sd-k-lbl" data-i18n="demo3.total">Total</span>
+                    <strong class="mono">24</strong>
+                  </div>
+                  <div class="sd-kpi">
+                    <span class="sd-k-lbl" data-i18n="demo3.active">Aktif</span>
+                    <strong class="mono text-cyan">15</strong>
+                  </div>
+                  <div class="sd-kpi">
+                    <span class="sd-k-lbl">Interview</span>
+                    <strong class="mono text-amber">6</strong>
+                  </div>
+                  <div class="sd-kpi">
+                    <span class="sd-k-lbl">Response</span>
+                    <strong class="mono text-emerald">62%</strong>
+                  </div>
+                </div>
+
+                <div class="source-bars">
+                  <div class="sbar-item">
+                    <div class="sbar-top mono"><span>LinkedIn</span><span class="text-cyan">11 lamaran · 7 aktif</span></div>
+                    <div class="sbar-track"><div class="sbar-fill" style="width: 78%"></div></div>
+                  </div>
+                  <div class="sbar-item">
+                    <div class="sbar-top mono"><span>Jobstreet</span><span class="text-cyan">6 lamaran · 4 aktif</span></div>
+                    <div class="sbar-track"><div class="sbar-fill" style="width: 54%"></div></div>
+                  </div>
+                  <div class="sbar-item">
+                    <div class="sbar-top mono"><span>Referral</span><span class="text-emerald">4 lamaran · 3 aktif</span></div>
+                    <div class="sbar-track"><div class="sbar-fill fill-emerald" style="width: 38%"></div></div>
+                  </div>
+                  <div class="sbar-item">
+                    <div class="sbar-top mono"><span>Glints</span><span class="text-cyan">3 lamaran · 1 aktif</span></div>
+                    <div class="sbar-track"><div class="sbar-fill" style="width: 24%"></div></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PANEL 4: CSV Export Preview -->
+              <div class="stage-panel" data-panel="4">
+                <div class="mini-label mono">GetHired_Applications_2026-11-29.csv</div>
+                <pre class="csv-preview mono" id="csvPreview">Company,Position,Status,Source,AppliedDate,SalaryMin,SalaryMax
+"Unilever","Marketing Manager","Screening","LINKEDIN","2026-03-04",12000000,15000000
+"Siloam Hospitals","Registered Nurse","Offering","JOBSTREET","2026-02-18",7000000,9000000
+"Ruangguru","Content Specialist","Interview","REFERRAL","2026-02-12",8000000,10000000
+"Bank Mandiri","Relationship Manager","Applied","LINKEDIN","2026-02-28",9000000,12000000</pre>
+                <div class="csv-actions">
+                  <button type="button" class="btn-csv mono" id="copyCsvBtn" data-i18n="demo4.copy">Salin Contoh CSV</button>
+                  <span class="csv-note mono" data-i18n="demo4.note">UTF-8 BOM · Langsung rapi di Excel</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: PRIVACY & OFFLINE MANIFESTO -->
+    <section class="manifesto-section" id="manifesto">
+      <div class="container">
+        <div class="manifesto-box reveal">
+          <div class="manifesto-left">
+            <div class="section-kicker mono">06 / <span data-i18n="manifesto.kicker">PRINSIP ARSITEKTUR</span></div>
+            <h2 class="manifesto-title">
+              <span data-i18n="manifesto.title1">Datamu milikmu.</span><br />
+              <em class="serif-accent" data-i18n="manifesto.titleAccent">Bukan komoditas cloud.</em>
+            </h2>
+          </div>
+
+          <div class="manifesto-right">
+            <p class="manifesto-lead" data-i18n="manifesto.lead">
+              Ekspektasi gaji, riwayat penolakan, dan kontak HR adalah informasi sensitif. GetHired sengaja dibangun tanpa paksaan login dan tanpa server pihak ketiga.
+            </p>
+            <dl class="manifesto-ledger">
+              <div class="ml-row">
+                <dt class="mono">01 · LOCAL SQLITE</dt>
+                <dd data-i18n="manifesto.p1">Instan dibuka tanpa loading internet — di basement, KRL, maupun mode pesawat.</dd>
+              </div>
+              <div class="ml-row">
+                <dt class="mono">02 · RP 0 SELAMANYA</dt>
+                <dd data-i18n="manifesto.p2">Tanpa paywall bulanan, tanpa limit jumlah lamaran, tanpa iklan.</dd>
+              </div>
+              <div class="ml-row">
+                <dt class="mono">03 · OPEN SOURCE</dt>
+                <dd data-i18n="manifesto.p3">Kode terbuka di GitHub. Audit sendiri, modifikasi sendiri, atau build APK pribadimu.</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: INSTALL / BUILD APK CTA -->
+    <section class="install-section" id="install">
+      <div class="container">
+        <div class="install-grid reveal">
+          <div class="install-copy">
+            <div class="section-kicker mono">07 / <span data-i18n="install.kicker">MULAI SEKARANG</span></div>
+            <h2 class="section-title">
+              <span data-i18n="install.title1">Jalankan di HP-mu dalam</span>
+              <em class="serif-accent" data-i18n="install.titleAccent">dua menit.</em>
+            </h2>
+            <p class="section-desc" data-i18n="install.desc">
+              Dibangun dengan Expo SDK 58 &amp; React Native. Kamu bisa langsung mencoba via Expo Go atau membangun file <code>.apk</code> mandiri menggunakan EAS Build.
+            </p>
+            <div class="hero-actions">
+              <a href="https://github.com/ZeroCG01/GetHired" target="_blank" rel="noopener noreferrer" class="btn-primary">
+                <span data-i18n="install.ctaGithub">Buka Repository GitHub</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M7 17 17 7"></path><path d="M7 7h10v10"></path>
+                </svg>
+              </a>
+            </div>
+          </div>
+
+          <div class="terminal-card">
+            <div class="terminal-head mono">
+              <span class="chrome-dots"><i></i><i></i><i></i></span>
+              <span>terminal — GetHired</span>
+              <button type="button" class="copy-cmd-btn mono" id="copyCmdBtn" data-i18n="install.copy">Salin</button>
+            </div>
+            <pre class="terminal-code mono" id="terminalCode"><span class="t-comment"># 1. Clone &amp; install dependencies</span>
+<span class="t-prompt">$</span> git clone https://github.com/ZeroCG01/GetHired.git
+<span class="t-prompt">$</span> cd GetHired &amp;&amp; npm install
+
+<span class="t-comment"># 2. Preview langsung di HP (Expo Go)</span>
+<span class="t-prompt">$</span> npx expo start
+
+<span class="t-comment"># 3. Atau build file APK mandiri untuk Android</span>
+<span class="t-prompt">$</span> npx eas-cli build -p android --profile preview</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal Editorial Colophon Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-left">
+        <span class="brand-name">GetHired<span class="brand-dot">.</span></span>
+        <span class="footer-sub" data-i18n="footer.tagline">Your job hunt, without the spreadsheet chaos.</span>
+      </div>
+      <div class="footer-right mono">
+        <span>MIT License</span>
+        <span>·</span>
+        <span>React Native + Expo SQLite</span>
+        <span>·</span>
+        <a href="https://github.com/ZeroCG01/GetHired" target="_blank" rel="noopener noreferrer">ZeroCG01/GetHired</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

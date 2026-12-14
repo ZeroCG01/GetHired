@@ -14,6 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
+  <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -21,7 +22,10 @@
 
   <header class="topbar">
     <div class="container topbar-inner">
-      <a href="#main-content" class="wordmark">GetHired</a>
+      <a href="#main-content" class="wordmark">
+        <img src="logo.png" alt="" width="28" height="28" class="brand-logo" />
+        <span>GetHired</span>
+      </a>
 
       <nav class="desktop-nav" aria-label="Navigasi utama">
         <a href="#preview" data-i18n="nav.preview">Pratinjau</a>
@@ -354,7 +358,10 @@ npx eas-cli build -p android --profile preview</pre>
   <footer class="footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <span class="wordmark">GetHired</span>
+        <span class="wordmark">
+          <img src="logo.png" alt="" width="24" height="24" class="brand-logo" />
+          <span>GetHired</span>
+        </span>
         <span class="footer-note" data-i18n="footer.note">React Native, Expo Router, dan SQLite lokal.</span>
       </div>
       <div class="footer-links">

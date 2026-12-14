@@ -34,6 +34,8 @@ import { FilterBar } from '../../components/FilterBar';
 import { EmptyState } from '../../components/EmptyState';
 import { StatusPickerModal } from '../../components/StatusPickerModal';
 import { DotMatrixBackdrop } from '../../components/DotMatrixBackdrop';
+import { getFollowUpStatus } from '../../utils/jobHelpers';
+import { cancelFollowUpReminder } from '../../utils/notifications';
 
 export default function ApplicationsScreen() {
   const { t } = useTranslation();
@@ -47,10 +49,11 @@ export default function ApplicationsScreen() {
   const [selectedSource, setSelectedSource] = useState<string>('ALL');
   const [selectedStatusId, setSelectedStatusId] = useState<string>('ALL');
   const [selectedSort, setSelectedSort] = useState<ApplicationSortBy>('applied_desc');
+  const [followUpOnly, setFollowUpOnly] = useState<boolean>(false);
 
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [allStatuses, setAllStatuses] = useState<StatusItem[]>([]);
-  const [counts, setCounts] = useState({ total: 0, active: 0, completed: 0 });
+  const [counts, setCounts] = useState({ total: 0, active: 0, completed: 0, followUp: 0 });
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -69,12 +72,19 @@ export default function ApplicationsScreen() {
       });
       const statuses = getAllStatuses();
 
-      setApplications(allAppList);
+      const activeApplications = getApplications({ tab: 'ACTIVE' });
+      const followUpCount = activeApplications.filter((app) => getFollowUpStatus(app).needed).length;
+      const filteredList = followUpOnly
+        ? allAppList.filter((app) => getFollowUpStatus(app).needed)
+        : allAppList;
+
+      setApplications(filteredList);
       setAllStatuses(statuses);
       setCounts({
         total: stats.total,
         active: stats.active,
         completed: Math.max(0, stats.total - stats.active),
+        followUp: followUpCount,
       });
     } catch (e) {
       console.warn('Error loading applications list:', e);
@@ -82,7 +92,7 @@ export default function ApplicationsScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [currentTab, search, selectedSource, selectedStatusId, selectedSort]);
+  }, [currentTab, search, selectedSource, selectedStatusId, selectedSort, followUpOnly]);
 
   useFocusEffect(
     useCallback(() => {
@@ -100,6 +110,10 @@ export default function ApplicationsScreen() {
   const handleStatusChange = (newStatusId: string, note?: string) => {
     if (!statusModalApp) return;
     updateApplicationStatus(statusModalApp.id, newStatusId, note);
+    const nextStatus = allStatuses.find((s) => s.id === newStatusId);
+    if (nextStatus?.group === 'COMPLETED') {
+      cancelFollowUpReminder(statusModalApp.id).catch(() => {});
+    }
     triggerDataRefresh();
     setStatusModalApp(null);
   };
@@ -108,13 +122,15 @@ export default function ApplicationsScreen() {
     search.trim().length > 0 ||
     selectedSource !== 'ALL' ||
     selectedStatusId !== 'ALL' ||
-    currentTab !== 'ALL';
+    currentTab !== 'ALL' ||
+    followUpOnly;
 
   const handleResetFilter = () => {
     setSearch('');
     setSelectedSource('ALL');
     setSelectedStatusId('ALL');
     setCurrentTab('ALL');
+    setFollowUpOnly(false);
   };
 
   return (
@@ -173,6 +189,9 @@ export default function ApplicationsScreen() {
         onStatusChange={setSelectedStatusId}
         selectedSort={selectedSort}
         onSortChange={setSelectedSort}
+        followUpOnly={followUpOnly}
+        onFollowUpToggle={() => setFollowUpOnly((prev) => !prev)}
+        followUpCount={counts.followUp}
         allStatuses={allStatuses}
         counts={counts}
       />

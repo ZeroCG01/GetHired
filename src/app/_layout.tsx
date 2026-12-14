@@ -7,6 +7,7 @@ import { View, ActivityIndicator } from 'react-native';
 import { useAppStore } from '../store/useAppStore';
 import { useAppTheme } from '../hooks/useAppTheme';
 import { getDatabase } from '../db/client';
+import { configureNotificationHandler } from '../utils/notifications';
 import '../i18n';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -19,8 +20,9 @@ export default function RootLayout() {
   useEffect(() => {
     try {
       getDatabase();
+      configureNotificationHandler();
     } catch (e) {
-      console.warn('Database initialization error:', e);
+      console.warn('Initialization error:', e);
     }
     hydrate().then(() => {
       SplashScreen.hideAsync().catch(() => {});

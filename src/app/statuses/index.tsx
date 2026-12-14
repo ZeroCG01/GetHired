@@ -20,6 +20,7 @@ import { StatusColorKey, StatusGroup, StatusItem } from '../../types';
 import {
   getAllStatuses,
   createCustomStatus,
+  updateCustomStatus,
   deleteCustomStatus,
 } from '../../db/statuses';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -46,6 +47,7 @@ export default function StatusesScreen() {
 
   const [statuses, setStatuses] = useState<StatusItem[]>(() => getAllStatuses());
   const [modalVisible, setModalVisible] = useState<boolean>(false);
+  const [editingStatusId, setEditingStatusId] = useState<string | null>(null);
   const [nameId, setNameId] = useState<string>('');
   const [nameEn, setNameEn] = useState<string>('');
   const [nameError, setNameError] = useState<string | null>(null);
@@ -56,30 +58,60 @@ export default function StatusesScreen() {
     setStatuses(getAllStatuses());
   }, []);
 
-  const handleCreateStatus = () => {
+  const openCreateModal = () => {
+    setEditingStatusId(null);
+    setNameId('');
+    setNameEn('');
+    setNameError(null);
+    setSelectedColor('cyan');
+    setSelectedGroup('ACTIVE');
+    setModalVisible(true);
+  };
+
+  const openEditModal = (status: StatusItem) => {
+    setEditingStatusId(status.id);
+    setNameId(status.labelId);
+    setNameEn(status.labelEn);
+    setNameError(null);
+    setSelectedColor(status.colorKey);
+    setSelectedGroup(status.group);
+    setModalVisible(true);
+  };
+
+  const handleSaveStatus = () => {
     if (!nameId.trim()) {
       setNameError(t('statuses.nameRequired'));
       return;
     }
 
     try {
-      createCustomStatus({
-        labelId: nameId.trim(),
-        labelEn: nameEn.trim() || nameId.trim(),
-        colorKey: selectedColor,
-        group: selectedGroup,
-      });
+      if (editingStatusId) {
+        updateCustomStatus(editingStatusId, {
+          labelId: nameId.trim(),
+          labelEn: nameEn.trim() || nameId.trim(),
+          colorKey: selectedColor,
+          group: selectedGroup,
+        });
+      } else {
+        createCustomStatus({
+          labelId: nameId.trim(),
+          labelEn: nameEn.trim() || nameId.trim(),
+          colorKey: selectedColor,
+          group: selectedGroup,
+        });
+      }
 
       triggerDataRefresh();
       loadStatuses();
       setModalVisible(false);
+      setEditingStatusId(null);
       setNameId('');
       setNameEn('');
       setNameError(null);
       setSelectedColor('cyan');
       setSelectedGroup('ACTIVE');
     } catch (e) {
-      console.warn('Failed to create status:', e);
+      console.warn('Failed to save status:', e);
     }
   };
 
@@ -135,10 +167,7 @@ export default function StatusesScreen() {
         </Text>
 
         <TouchableOpacity
-          onPress={() => {
-            setNameError(null);
-            setModalVisible(true);
-          }}
+          onPress={openCreateModal}
           style={[styles.addBtn, { backgroundColor: colors.primaryButtonBg }]}
           activeOpacity={0.8}
           accessibilityRole="button"
@@ -180,14 +209,24 @@ export default function StatusesScreen() {
                       {t('statuses.defaultBadge')}
                     </Text>
                   ) : (
-                    <TouchableOpacity
-                      onPress={() => handleDelete(st)}
-                      style={styles.deleteBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t('common.delete')} ${st.labelId}`}
-                    >
-                      <Ionicons name="trash-outline" size={20} color={colors.danger} />
-                    </TouchableOpacity>
+                    <View style={styles.rowActions}>
+                      <TouchableOpacity
+                        onPress={() => openEditModal(st)}
+                        style={styles.actionIconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t('common.edit')} ${st.labelId}`}
+                      >
+                        <Ionicons name="pencil-outline" size={19} color={colors.textPrimary} />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => handleDelete(st)}
+                        style={styles.actionIconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t('common.delete')} ${st.labelId}`}
+                      >
+                        <Ionicons name="trash-outline" size={19} color={colors.danger} />
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </View>
               );
@@ -224,14 +263,24 @@ export default function StatusesScreen() {
                       {t('statuses.defaultBadge')}
                     </Text>
                   ) : (
-                    <TouchableOpacity
-                      onPress={() => handleDelete(st)}
-                      style={styles.deleteBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t('common.delete')} ${st.labelId}`}
-                    >
-                      <Ionicons name="trash-outline" size={20} color={colors.danger} />
-                    </TouchableOpacity>
+                    <View style={styles.rowActions}>
+                      <TouchableOpacity
+                        onPress={() => openEditModal(st)}
+                        style={styles.actionIconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t('common.edit')} ${st.labelId}`}
+                      >
+                        <Ionicons name="pencil-outline" size={19} color={colors.textPrimary} />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => handleDelete(st)}
+                        style={styles.actionIconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t('common.delete')} ${st.labelId}`}
+                      >
+                        <Ionicons name="trash-outline" size={19} color={colors.danger} />
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </View>
               );
@@ -262,7 +311,7 @@ export default function StatusesScreen() {
             >
               <View style={[styles.modalHeader, { borderBottomColor: colors.borderSubtle }]}>
                 <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
-                  {t('statuses.addCustom')}
+                  {editingStatusId ? t('statuses.editCustom') : t('statuses.addCustom')}
                 </Text>
                 <TouchableOpacity
                   onPress={() => setModalVisible(false)}
@@ -443,7 +492,7 @@ export default function StatusesScreen() {
 
                 <TouchableOpacity
                   style={[styles.modalSubmitBtn, { backgroundColor: colors.primaryButtonBg }]}
-                  onPress={handleCreateStatus}
+                  onPress={handleSaveStatus}
                   accessibilityRole="button"
                 >
                   <Text style={[styles.modalSubmitText, { color: colors.primaryButtonText }]}>
@@ -527,12 +576,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
   },
-  deleteBtn: {
+  rowActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: -10,
+  },
+  actionIconBtn: {
     width: 44,
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: -10,
   },
   modalOverlay: {
     flex: 1,

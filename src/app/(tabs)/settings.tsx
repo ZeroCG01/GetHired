@@ -17,8 +17,9 @@ import { useAppTheme } from '../../hooks/useAppTheme';
 import { useAppStore } from '../../store/useAppStore';
 import { Radii } from '../../constants/theme';
 import { ThemeMode } from '../../types';
-import { exportApplicationsToCsv } from '../../utils/export';
-import { clearAllData, getApplicationStats } from '../../db/applications';
+import { exportApplicationsToCsv, exportBackupToJson, importBackupFromJson } from '../../utils/export';
+import { clearAllData, getApplications, getApplicationStats } from '../../db/applications';
+import { cancelAllFollowUpReminders, scheduleFollowUpReminder } from '../../utils/notifications';
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
@@ -28,7 +29,9 @@ export default function SettingsScreen() {
   const setLanguage = useAppStore((state) => state.setLanguage);
   const triggerDataRefresh = useAppStore((state) => state.triggerDataRefresh);
 
-  const [exporting, setExporting] = useState<boolean>(false);
+  const [exportingCsv, setExportingCsv] = useState<boolean>(false);
+  const [exportingJson, setExportingJson] = useState<boolean>(false);
+  const [importingJson, setImportingJson] = useState<boolean>(false);
 
   const handleExportCsv = async () => {
     const stats = getApplicationStats();
@@ -37,12 +40,75 @@ export default function SettingsScreen() {
       return;
     }
 
-    setExporting(true);
+    setExportingCsv(true);
     const result = await exportApplicationsToCsv();
-    setExporting(false);
+    setExportingCsv(false);
     if (!result.success && result.error) {
       Alert.alert(t('settings.exportFailed'), result.error);
     }
+  };
+
+  const handleExportJson = async () => {
+    const stats = getApplicationStats();
+    if (stats.total === 0) {
+      Alert.alert(t('settings.exportEmptyTitle'), t('settings.exportEmptyDesc'));
+      return;
+    }
+
+    setExportingJson(true);
+    const result = await exportBackupToJson();
+    setExportingJson(false);
+    if (!result.success && result.error) {
+      Alert.alert(t('settings.exportFailed'), result.error);
+    }
+  };
+
+  const handleImportJson = () => {
+    Alert.alert(
+      t('settings.importConfirmTitle'),
+      t('settings.importConfirmDesc'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.confirm'),
+          onPress: async () => {
+            setImportingJson(true);
+            const result = await importBackupFromJson();
+            setImportingJson(false);
+
+            if (result.canceled) return;
+            if (!result.success) {
+              const message =
+                result.error === 'INVALID_JSON' || result.error === 'INVALID_FORMAT'
+                  ? t('settings.importInvalidError')
+                  : result.error || t('settings.importInvalidError');
+              Alert.alert(t('settings.exportFailed'), message);
+              return;
+            }
+
+            await cancelAllFollowUpReminders();
+            const restored = getApplications({ tab: 'ACTIVE' });
+            for (const app of restored) {
+              if (app.followUpDate) {
+                await scheduleFollowUpReminder({
+                  applicationId: app.id,
+                  companyName: app.companyName,
+                  position: app.position,
+                  followUpDate: app.followUpDate,
+                  lang: language,
+                });
+              }
+            }
+
+            triggerDataRefresh();
+            Alert.alert(
+              t('settings.importSuccessTitle'),
+              t('settings.importSuccessDesc', { count: result.applicationsCount ?? 0 })
+            );
+          },
+        },
+      ]
+    );
   };
 
   const handleClearAllData = () => {
@@ -56,6 +122,7 @@ export default function SettingsScreen() {
           style: 'destructive',
           onPress: () => {
             clearAllData();
+            cancelAllFollowUpReminders().catch(() => {});
             triggerDataRefresh();
             Alert.alert(t('settings.clearDataDoneTitle'), t('settings.clearDataDoneDesc'));
           },
@@ -257,10 +324,10 @@ export default function SettingsScreen() {
             <TouchableOpacity
               style={[styles.row, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}
               onPress={handleExportCsv}
-              disabled={exporting}
+              disabled={exportingCsv}
               activeOpacity={0.75}
               accessibilityRole="button"
-              accessibilityState={{ busy: exporting }}
+              accessibilityState={{ busy: exportingCsv }}
             >
               <View style={styles.rowLeft}>
                 <Ionicons name="download-outline" size={20} color={colors.accent} />
@@ -273,10 +340,62 @@ export default function SettingsScreen() {
                   </Text>
                 </View>
               </View>
-              {exporting ? (
+              {exportingCsv ? (
                 <ActivityIndicator size="small" color={colors.accent} />
               ) : (
                 <Ionicons name="share-outline" size={18} color={colors.accent} />
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.row, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}
+              onPress={handleExportJson}
+              disabled={exportingJson}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityState={{ busy: exportingJson }}
+            >
+              <View style={styles.rowLeft}>
+                <Ionicons name="archive-outline" size={20} color={colors.accent} />
+                <View style={styles.rowTextBlock}>
+                  <Text style={[styles.rowText, { color: colors.textPrimary, fontWeight: '500' }]}>
+                    {t('settings.exportJson')}
+                  </Text>
+                  <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>
+                    {t('settings.exportJsonDesc')}
+                  </Text>
+                </View>
+              </View>
+              {exportingJson ? (
+                <ActivityIndicator size="small" color={colors.accent} />
+              ) : (
+                <Ionicons name="share-outline" size={18} color={colors.accent} />
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.row, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}
+              onPress={handleImportJson}
+              disabled={importingJson}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityState={{ busy: importingJson }}
+            >
+              <View style={styles.rowLeft}>
+                <Ionicons name="cloud-upload-outline" size={20} color={colors.accent} />
+                <View style={styles.rowTextBlock}>
+                  <Text style={[styles.rowText, { color: colors.textPrimary, fontWeight: '500' }]}>
+                    {t('settings.importJson')}
+                  </Text>
+                  <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>
+                    {t('settings.importJsonDesc')}
+                  </Text>
+                </View>
+              </View>
+              {importingJson ? (
+                <ActivityIndicator size="small" color={colors.accent} />
+              ) : (
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
               )}
             </TouchableOpacity>
 

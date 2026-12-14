@@ -28,6 +28,8 @@ import { StatusBadge } from '../../../components/StatusBadge';
 import { StatusPickerModal } from '../../../components/StatusPickerModal';
 import { EmptyState } from '../../../components/EmptyState';
 import { formatDate, formatRelativeDate, formatSalaryRange } from '../../../utils/format';
+import { cancelFollowUpReminder } from '../../../utils/notifications';
+import { parseContactLinks } from '../../../utils/jobHelpers';
 import { JOB_SOURCES } from '../../../constants/defaults';
 
 export default function ApplicationDetailScreen() {
@@ -87,6 +89,7 @@ export default function ApplicationDetailScreen() {
           style: 'destructive',
           onPress: () => {
             deleteApplication(application.id);
+            cancelFollowUpReminder(application.id).catch(() => {});
             triggerDataRefresh();
             router.back();
           },
@@ -114,6 +117,14 @@ export default function ApplicationDetailScreen() {
       }
     } catch {
       Alert.alert(t('detail.openLink'), t('detail.openLinkError'));
+    }
+  };
+
+  const handleOpenContactLink = async (url: string) => {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert(t('detail.recruiter'), t('detail.openContactError'));
     }
   };
 
@@ -155,6 +166,11 @@ export default function ApplicationDetailScreen() {
     application.salaryMax,
     application.salaryCurrency,
     false
+  );
+
+  const contactLinks = parseContactLinks(application.contactInfo);
+  const hasContactActions = Boolean(
+    contactLinks.whatsappUrl || contactLinks.emailUrl || contactLinks.phoneUrl || contactLinks.webUrl
   );
 
   const workSetup = [
@@ -316,9 +332,81 @@ export default function ApplicationDetailScreen() {
                   </Text>
                 )}
                 {application.contactInfo && (
-                  <Text style={[styles.infoSubValue, { color: colors.accent }]}>
+                  <Text style={[styles.infoSubValue, { color: colors.textSecondary }]}>
                     {application.contactInfo}
                   </Text>
+                )}
+                {hasContactActions && (
+                  <View style={styles.contactActionsRow}>
+                    {contactLinks.whatsappUrl && (
+                      <TouchableOpacity
+                        style={[
+                          styles.contactActionChip,
+                          { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+                        ]}
+                        onPress={() => handleOpenContactLink(contactLinks.whatsappUrl!)}
+                        activeOpacity={0.75}
+                        accessibilityRole="link"
+                        accessibilityLabel={t('detail.actionWhatsApp')}
+                      >
+                        <Ionicons name="logo-whatsapp" size={14} color={colors.accent} />
+                        <Text style={[styles.contactActionText, { color: colors.accent }]}>
+                          {t('detail.actionWhatsApp')}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    {contactLinks.emailUrl && (
+                      <TouchableOpacity
+                        style={[
+                          styles.contactActionChip,
+                          { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+                        ]}
+                        onPress={() => handleOpenContactLink(contactLinks.emailUrl!)}
+                        activeOpacity={0.75}
+                        accessibilityRole="link"
+                        accessibilityLabel={t('detail.actionEmail')}
+                      >
+                        <Ionicons name="mail-outline" size={14} color={colors.accent} />
+                        <Text style={[styles.contactActionText, { color: colors.accent }]}>
+                          {t('detail.actionEmail')}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    {contactLinks.phoneUrl && (
+                      <TouchableOpacity
+                        style={[
+                          styles.contactActionChip,
+                          { backgroundColor: colors.secondaryButtonBg, borderColor: colors.borderStrong },
+                        ]}
+                        onPress={() => handleOpenContactLink(contactLinks.phoneUrl!)}
+                        activeOpacity={0.75}
+                        accessibilityRole="link"
+                        accessibilityLabel={t('detail.actionCall')}
+                      >
+                        <Ionicons name="call-outline" size={14} color={colors.textPrimary} />
+                        <Text style={[styles.contactActionText, { color: colors.textPrimary }]}>
+                          {t('detail.actionCall')}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    {contactLinks.webUrl && (
+                      <TouchableOpacity
+                        style={[
+                          styles.contactActionChip,
+                          { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+                        ]}
+                        onPress={() => handleOpenContactLink(contactLinks.webUrl!)}
+                        activeOpacity={0.75}
+                        accessibilityRole="link"
+                        accessibilityLabel={t('detail.actionOpenContact')}
+                      >
+                        <Ionicons name="open-outline" size={14} color={colors.accent} />
+                        <Text style={[styles.contactActionText, { color: colors.accent }]}>
+                          {t('detail.actionOpenContact')}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 )}
               </View>
             </View>
@@ -536,6 +624,26 @@ const styles = StyleSheet.create({
   infoSubValue: {
     fontSize: 12,
     textAlign: 'right',
+  },
+  contactActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 8,
+  },
+  contactActionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+  },
+  contactActionText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   linkBtn: {
     flexDirection: 'row',

@@ -8,11 +8,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useAppStore } from '../../store/useAppStore';
 import { createApplication } from '../../db/applications';
+import { scheduleFollowUpReminder } from '../../utils/notifications';
 import { ApplicationForm } from '../../components/ApplicationForm';
 import { JobApplication } from '../../types';
 
 export default function NewApplicationScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useAppTheme();
   const triggerDataRefresh = useAppStore((state) => state.triggerDataRefresh);
 
@@ -20,7 +21,16 @@ export default function NewApplicationScreen() {
     data: Omit<JobApplication, 'id' | 'createdAt' | 'updatedAt' | 'status'>
   ) => {
     try {
-      createApplication(data);
+      const created = createApplication(data);
+      if (created.followUpDate) {
+        scheduleFollowUpReminder({
+          applicationId: created.id,
+          companyName: created.companyName,
+          position: created.position,
+          followUpDate: created.followUpDate,
+          lang: i18n.language === 'en' ? 'en' : 'id',
+        }).catch(() => {});
+      }
       triggerDataRefresh();
       router.back();
     } catch (e) {

@@ -28,6 +28,7 @@ import { StatusBadge } from './StatusBadge';
 import { useAppTheme } from '../hooks/useAppTheme';
 import { Radii } from '../constants/theme';
 import { formatNumberWithDots, parseNumberFromDots } from '../utils/format';
+import { detectSourceFromUrl } from '../utils/jobHelpers';
 
 interface ApplicationFormProps {
   initialData?: JobApplication;
@@ -88,7 +89,17 @@ export function ApplicationForm({
   const [showAppliedPicker, setShowAppliedPicker] = useState<boolean>(false);
   const [showFollowUpPicker, setShowFollowUpPicker] = useState<boolean>(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [sourceAutoDetected, setSourceAutoDetected] = useState<boolean>(false);
   const [errors, setErrors] = useState<{ companyName?: string; position?: string }>({});
+
+  const handleJobUrlChange = (value: string) => {
+    setJobUrl(value);
+    const detected = detectSourceFromUrl(value);
+    if (detected) {
+      setSource(detected);
+      setSourceAutoDetected(true);
+    }
+  };
 
   const duplicateWarning = useMemo(() => {
     if (companyName.trim().length >= 2 && position.trim().length >= 2) {
@@ -264,7 +275,10 @@ export function ApplicationForm({
                         borderColor: isSelected ? colors.accent : colors.borderStrong,
                       },
                     ]}
-                    onPress={() => setSource(s.key)}
+                    onPress={() => {
+                      setSource(s.key);
+                      setSourceAutoDetected(false);
+                    }}
                     activeOpacity={0.75}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: isSelected }}
@@ -633,13 +647,18 @@ export function ApplicationForm({
                   placeholder={t('form.jobUrlPlaceholder')}
                   placeholderTextColor={colors.textMuted}
                   value={jobUrl}
-                  onChangeText={setJobUrl}
+                  onChangeText={handleJobUrlChange}
                   onFocus={() => setFocusedField('jobUrl')}
                   onBlur={() => setFocusedField(null)}
                   autoCapitalize="none"
                   keyboardType="url"
                   accessibilityLabel={t('form.jobUrl')}
                 />
+                {sourceAutoDetected && (
+                  <Text style={[styles.helperHint, { color: colors.accent }]}>
+                    {t('form.sourceAutoDetected')}
+                  </Text>
+                )}
               </View>
 
               <View style={styles.fieldGroup}>
@@ -720,6 +739,11 @@ export function ApplicationForm({
                     </TouchableOpacity>
                   )}
                 </View>
+                {followUpDate && (
+                  <Text style={[styles.helperHint, { color: colors.textMuted }]}>
+                    {t('form.followUpHint')}
+                  </Text>
+                )}
 
                 {showFollowUpPicker && (
                   <DateTimePicker
@@ -878,6 +902,11 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 13,
     fontWeight: '500',
+  },
+  helperHint: {
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
   },
   chipsRow: {
     flexDirection: 'row',

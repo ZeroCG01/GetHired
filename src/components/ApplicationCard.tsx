@@ -9,6 +9,7 @@ import { StatusBadge } from './StatusBadge';
 import { useAppTheme } from '../hooks/useAppTheme';
 import { Radii } from '../constants/theme';
 import { formatDate, formatRelativeDate, formatSalaryRange } from '../utils/format';
+import { getFollowUpStatus } from '../utils/jobHelpers';
 import { JOB_SOURCES } from '../constants/defaults';
 
 interface ApplicationCardProps {
@@ -47,6 +48,7 @@ export function ApplicationCard({ application, onPressStatus }: ApplicationCardP
     : null;
 
   const locationSummary = [application.location, workTypeLabel].filter(Boolean).join(' · ');
+  const followUp = getFollowUpStatus(application);
 
   return (
     <TouchableOpacity
@@ -122,6 +124,24 @@ export function ApplicationCard({ application, onPressStatus }: ApplicationCardP
           </Text>
         </View>
       )}
+
+      {followUp.needed && (
+        <View
+          style={[
+            styles.followUpBanner,
+            {
+              backgroundColor: colors.warningSoft,
+            },
+          ]}
+        >
+          <Ionicons name="notifications-outline" size={13} color={colors.warning} />
+          <Text style={[styles.followUpText, { color: colors.warning }]}>
+            {followUp.reason === 'scheduled'
+              ? t('home.followUpDue')
+              : t('home.followUpStale', { count: followUp.daysWaiting })}
+          </Text>
+        </View>
+      )}
     </TouchableOpacity>
   );
 }
@@ -191,5 +211,18 @@ const styles = StyleSheet.create({
   dateText: {
     fontSize: 12,
     fontWeight: '400',
+  },
+  followUpBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radii.full,
+  },
+  followUpText: {
+    fontSize: 12,
+    fontWeight: '500',
   },
 });

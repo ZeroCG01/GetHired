@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useAppStore } from '../../../store/useAppStore';
 import { getApplicationById, updateApplication } from '../../../db/applications';
+import { scheduleFollowUpReminder } from '../../../utils/notifications';
 import { ApplicationForm } from '../../../components/ApplicationForm';
 import { EmptyState } from '../../../components/EmptyState';
 import { JobApplication } from '../../../types';
@@ -30,7 +31,7 @@ function readApplication(id?: string): { data: JobApplication | null; error: boo
 
 export default function EditApplicationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useAppTheme();
   const triggerDataRefresh = useAppStore((state) => state.triggerDataRefresh);
 
@@ -48,6 +49,13 @@ export default function EditApplicationScreen() {
     if (!id) return;
     try {
       updateApplication(id, data);
+      scheduleFollowUpReminder({
+        applicationId: id,
+        companyName: data.companyName,
+        position: data.position,
+        followUpDate: data.followUpDate,
+        lang: i18n.language === 'en' ? 'en' : 'id',
+      }).catch(() => {});
       triggerDataRefresh();
       router.back();
     } catch (e) {

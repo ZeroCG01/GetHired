@@ -25,6 +25,9 @@ interface FilterBarProps {
   onStatusChange: (statusId: string) => void;
   selectedSort: ApplicationSortBy;
   onSortChange: (sort: ApplicationSortBy) => void;
+  followUpOnly: boolean;
+  onFollowUpToggle: () => void;
+  followUpCount: number;
   allStatuses: StatusItem[];
   counts: {
     total: number;
@@ -42,6 +45,9 @@ export function FilterBar({
   onStatusChange,
   selectedSort,
   onSortChange,
+  followUpOnly,
+  onFollowUpToggle,
+  followUpCount,
   allStatuses,
   counts,
 }: FilterBarProps) {
@@ -150,6 +156,38 @@ export function FilterBar({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chipRow}
       >
+        {(followUpCount > 0 || followUpOnly) && (
+          <TouchableOpacity
+            style={[
+              styles.chip,
+              {
+                backgroundColor: followUpOnly ? colors.warningSoft : colors.surface,
+                borderColor: followUpOnly ? colors.warning : colors.borderStrong,
+              },
+            ]}
+            onPress={onFollowUpToggle}
+            activeOpacity={0.75}
+            hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: followUpOnly }}
+            accessibilityLabel={`${t('home.filterFollowUp')} (${followUpCount})`}
+          >
+            <Ionicons
+              name="notifications-outline"
+              size={14}
+              color={followUpOnly ? colors.warning : colors.textSecondary}
+            />
+            <Text
+              style={[
+                styles.chipText,
+                { color: followUpOnly ? colors.warning : colors.textPrimary },
+              ]}
+            >
+              {t('home.filterFollowUp')} ({followUpCount})
+            </Text>
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity
           style={[
             styles.chip,

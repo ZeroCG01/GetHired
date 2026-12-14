@@ -166,10 +166,19 @@ button {
 }
 
 .wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.4px;
   color: var(--text);
+}
+
+.brand-logo {
+  display: block;
+  border-radius: 7px;
+  flex-shrink: 0;
 }
 
 .desktop-nav {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -16,34 +16,37 @@ export default function NewApplicationScreen() {
   const { colors } = useAppTheme();
   const triggerDataRefresh = useAppStore((state) => state.triggerDataRefresh);
 
-  const handleCreate = (data: Omit<JobApplication, 'id' | 'createdAt' | 'updatedAt' | 'status'>) => {
+  const handleCreate = (
+    data: Omit<JobApplication, 'id' | 'createdAt' | 'updatedAt' | 'status'>
+  ) => {
     try {
       createApplication(data);
       triggerDataRefresh();
       router.back();
     } catch (e) {
       console.warn('Failed to create application:', e);
+      Alert.alert(t('common.loadErrorTitle'), t('form.saveError'));
     }
   };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      {/* Header */}
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+      <View style={[styles.header, { borderBottomColor: colors.borderSubtle }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.closeBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.close')}
+        >
           <Ionicons name="close" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
           {t('form.addTitle')}
         </Text>
-        <View style={{ width: 32 }} />
+        <View style={styles.headerSpacer} />
       </View>
 
-      {/* Form */}
-      <ApplicationForm
-        onSubmit={handleCreate}
-        onCancel={() => router.back()}
-      />
+      <ApplicationForm onSubmit={handleCreate} onCancel={() => router.back()} />
     </SafeAreaView>
   );
 }
@@ -56,15 +59,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderBottomWidth: 1,
   },
   closeBtn: {
-    padding: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '600',
+  },
+  headerSpacer: {
+    width: 44,
   },
 });

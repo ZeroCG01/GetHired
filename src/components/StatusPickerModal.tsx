@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import { StatusItem } from '../types';
 import { getAllStatuses } from '../db/statuses';
 import { StatusBadge } from './StatusBadge';
 import { useAppTheme } from '../hooks/useAppTheme';
+import { Radii } from '../constants/theme';
 
 interface StatusPickerModalProps {
   visible: boolean;
@@ -38,17 +39,14 @@ export function StatusPickerModal({
   const { t } = useTranslation();
   const { colors } = useAppTheme();
 
-  const [statuses, setStatuses] = useState<StatusItem[]>([]);
+  const statuses = useMemo<StatusItem[]>(() => (visible ? getAllStatuses() : []), [visible]);
   const [selectedId, setSelectedId] = useState<string>(currentStatusId);
   const [note, setNote] = useState<string>('');
 
-  useEffect(() => {
-    if (visible) {
-      setStatuses(getAllStatuses());
-      setSelectedId(currentStatusId);
-      setNote('');
-    }
-  }, [visible, currentStatusId]);
+  const handleShow = () => {
+    setSelectedId(currentStatusId);
+    setNote('');
+  };
 
   const handleConfirm = () => {
     onSelectStatus(selectedId, note.trim() || undefined);
@@ -65,13 +63,14 @@ export function StatusPickerModal({
       visible={visible}
       animationType="fade"
       transparent
+      onShow={handleShow}
       onRequestClose={onClose}
     >
       <TouchableWithoutFeedback onPress={onClose}>
         <View style={styles.overlay}>
           <TouchableWithoutFeedback>
             <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
               style={[
                 styles.sheet,
                 {
@@ -80,30 +79,32 @@ export function StatusPickerModal({
                 },
               ]}
             >
-              {/* Drag Handle */}
-              <View style={[styles.handle, { backgroundColor: colors.border }]} />
+              <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
 
-              {/* Header */}
               <View style={styles.header}>
-                <View>
+                <View style={styles.headerText}>
                   <Text style={[styles.title, { color: colors.textPrimary }]}>
                     {t('home.quickStatusChange')}
                   </Text>
                   {companyName && (
-                    <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+                    <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
                       {companyName}
                     </Text>
                   )}
                 </View>
-                <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                <TouchableOpacity
+                  onPress={onClose}
+                  style={styles.closeBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.close')}
+                >
                   <Ionicons name="close" size={22} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
 
-              {/* Status List */}
               <ScrollView
                 style={styles.scrollList}
-                contentContainerStyle={styles.statusGrid}
+                contentContainerStyle={styles.statusList}
                 keyboardShouldPersistTaps="handled"
               >
                 {statuses.map((status) => {
@@ -114,25 +115,26 @@ export function StatusPickerModal({
                       style={[
                         styles.statusRow,
                         {
-                          borderColor: isSelected ? colors.accent : colors.border,
+                          borderColor: isSelected ? colors.accent : colors.borderSubtle,
                           backgroundColor: isSelected ? colors.surfaceHighlight : colors.surface,
                         },
                       ]}
                       onPress={() => setSelectedId(status.id)}
-                      activeOpacity={0.7}
+                      activeOpacity={0.75}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: isSelected }}
                     >
                       <StatusBadge status={status} size="md" />
                       {isSelected ? (
                         <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
                       ) : (
-                        <View style={[styles.radioCircle, { borderColor: colors.textMuted }]} />
+                        <View style={[styles.radioCircle, { borderColor: colors.borderStrong }]} />
                       )}
                     </TouchableOpacity>
                   );
                 })}
               </ScrollView>
 
-              {/* Optional Note Field */}
               <View style={styles.noteContainer}>
                 <Text style={[styles.noteLabel, { color: colors.textSecondary }]}>
                   {t('detail.statusChangeNote')} ({t('common.optional')})
@@ -142,7 +144,7 @@ export function StatusPickerModal({
                     styles.noteInput,
                     {
                       backgroundColor: colors.surface,
-                      borderColor: colors.border,
+                      borderColor: colors.borderStrong,
                       color: colors.textPrimary,
                     },
                   ]}
@@ -150,37 +152,34 @@ export function StatusPickerModal({
                   placeholderTextColor={colors.textMuted}
                   value={note}
                   onChangeText={setNote}
+                  accessibilityLabel={t('detail.statusChangeNote')}
                 />
               </View>
 
-              {/* Actions */}
               <View style={styles.footer}>
                 <TouchableOpacity
-                  style={[styles.manageBtn, { borderColor: colors.border }]}
+                  style={[
+                    styles.manageBtn,
+                    {
+                      backgroundColor: colors.secondaryButtonBg,
+                      borderColor: colors.border,
+                    },
+                  ]}
                   onPress={handleManageStatuses}
+                  accessibilityRole="button"
                 >
-                  <Ionicons name="settings-outline" size={16} color={colors.textSecondary} />
-                  <Text style={[styles.manageBtnText, { color: colors.textSecondary }]}>
+                  <Text style={[styles.manageBtnText, { color: colors.secondaryButtonText }]}>
                     {t('settings.customStatuses')}
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[
-                    styles.confirmBtn,
-                    {
-                      backgroundColor: colors.primaryButtonBg,
-                    },
-                  ]}
+                  style={[styles.confirmBtn, { backgroundColor: colors.primaryButtonBg }]}
                   onPress={handleConfirm}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
                 >
-                  <Text
-                    style={[
-                      styles.confirmBtnText,
-                      { color: colors.primaryButtonText },
-                    ]}
-                  >
+                  <Text style={[styles.confirmBtnText, { color: colors.primaryButtonText }]}>
                     {t('common.save')}
                   </Text>
                 </TouchableOpacity>
@@ -196,16 +195,16 @@ export function StatusPickerModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: Radii.xl,
+    borderTopRightRadius: Radii.xl,
     borderWidth: 1,
     borderBottomWidth: 0,
     maxHeight: '85%',
-    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+    paddingBottom: Platform.OS === 'ios' ? 32 : 20,
   },
   handle: {
     width: 36,
@@ -213,32 +212,39 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     alignSelf: 'center',
     marginTop: 10,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingVertical: 10,
+  },
+  headerText: {
+    flex: 1,
+    gap: 2,
   },
   title: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '600',
+    letterSpacing: -0.2,
   },
   subtitle: {
-    fontSize: 13,
-    marginTop: 2,
-    fontWeight: '500',
+    fontSize: 14,
   },
   closeBtn: {
-    padding: 6,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -10,
   },
   scrollList: {
     maxHeight: 280,
     paddingHorizontal: 20,
   },
-  statusGrid: {
+  statusList: {
     gap: 8,
     paddingVertical: 6,
   },
@@ -246,9 +252,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 48,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: Radii.lg,
     borderWidth: 1,
   },
   radioCircle: {
@@ -260,50 +266,47 @@ const styles = StyleSheet.create({
   noteContainer: {
     paddingHorizontal: 20,
     marginTop: 12,
+    gap: 6,
   },
   noteLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 6,
+    fontSize: 13,
+    fontWeight: '500',
   },
   noteInput: {
-    borderRadius: 10,
+    height: 48,
+    borderRadius: Radii.full,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 13,
+    paddingHorizontal: 16,
+    fontSize: 15,
   },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: 20,
     marginTop: 16,
-    gap: 12,
+    gap: 10,
   },
   manageBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+    height: 48,
+    paddingHorizontal: 16,
+    borderRadius: Radii.full,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   manageBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '500',
   },
   confirmBtn: {
     flex: 1,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: Radii.full,
   },
   confirmBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
   },
 });
-

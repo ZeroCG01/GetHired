@@ -14,10 +14,8 @@ export function getDatabase(): SQLite.SQLiteDatabase {
 }
 
 export function initDatabase(db: SQLite.SQLiteDatabase): void {
-  // Enable foreign keys
   db.execSync('PRAGMA foreign_keys = ON;');
 
-  // Create statuses table
   db.execSync(`
     CREATE TABLE IF NOT EXISTS statuses (
       id TEXT PRIMARY KEY,
@@ -31,7 +29,6 @@ export function initDatabase(db: SQLite.SQLiteDatabase): void {
     );
   `);
 
-  // Create applications table
   db.execSync(`
     CREATE TABLE IF NOT EXISTS applications (
       id TEXT PRIMARY KEY,
@@ -60,7 +57,6 @@ export function initDatabase(db: SQLite.SQLiteDatabase): void {
     );
   `);
 
-  // Create status_history table
   db.execSync(`
     CREATE TABLE IF NOT EXISTS status_history (
       id TEXT PRIMARY KEY,
@@ -75,7 +71,6 @@ export function initDatabase(db: SQLite.SQLiteDatabase): void {
     );
   `);
 
-  // Seed default statuses if empty
   seedDefaultStatuses(db);
 }
 

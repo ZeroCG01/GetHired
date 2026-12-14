@@ -7,7 +7,7 @@ interface AppState {
   themeMode: ThemeMode;
   language: AppLanguage;
   currency: string;
-  dataVersion: number; // Increment to trigger refetches in screens
+  dataVersion: number;
   isHydrated: boolean;
   setThemeMode: (mode: ThemeMode) => Promise<void>;
   setLanguage: (lang: AppLanguage) => Promise<void>;
@@ -22,8 +22,8 @@ const STORAGE_KEYS = {
   CURRENCY: '@jobtrack_currency',
 };
 
-export const useAppStore = create<AppState>((set, get) => ({
-  themeMode: 'dark', // Signature dark mode from jobmetry.app
+export const useAppStore = create<AppState>((set) => ({
+  themeMode: 'system',
   language: 'id',
   currency: 'IDR',
   dataVersion: 0,
@@ -69,7 +69,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         AsyncStorage.getItem(STORAGE_KEYS.CURRENCY),
       ]);
 
-      const themeMode = (savedTheme as ThemeMode) || 'dark';
+      const themeMode = (savedTheme as ThemeMode) || 'system';
       const language = (savedLang as AppLanguage) || 'id';
       const currency = savedCurr || 'IDR';
 
@@ -87,4 +87,3 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 }));
-

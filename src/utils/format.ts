@@ -1,6 +1,3 @@
-/**
- * Currency & Number Formatter
- */
 export function formatCurrency(
   amount: number,
   currency: string = 'IDR',
@@ -23,7 +20,6 @@ export function formatCurrency(
     return `Rp ${amount.toLocaleString('id-ID')}`;
   }
 
-  // USD / Other currencies
   if (currency === 'USD') {
     if (compact) {
       if (amount >= 1_000_000) {
@@ -67,9 +63,6 @@ export function formatSalaryRange(
   return null;
 }
 
-/**
- * Format string with thousands separators while typing (e.g., "8000000" -> "8.000.000")
- */
 export function formatNumberWithDots(val: string | number): string {
   const numeric = typeof val === 'number' ? val.toString() : val.replace(/\D/g, '');
   if (!numeric) return '';
@@ -83,9 +76,6 @@ export function parseNumberFromDots(val: string): number | null {
   return isNaN(num) ? null : num;
 }
 
-/**
- * Date Formatter
- */
 export function formatDate(dateString: string, lang: 'id' | 'en' = 'id'): string {
   if (!dateString) return '-';
   try {

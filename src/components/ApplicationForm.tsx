@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Platform,
-  Alert,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,7 +16,6 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import {
   EmploymentType,
   JobApplication,
-  JobSourceKey,
   SalaryPeriod,
   SalaryType,
   StatusItem,
@@ -27,6 +26,7 @@ import { getAllStatuses } from '../db/statuses';
 import { checkDuplicateApplication } from '../db/applications';
 import { StatusBadge } from './StatusBadge';
 import { useAppTheme } from '../hooks/useAppTheme';
+import { Radii } from '../constants/theme';
 import { formatNumberWithDots, parseNumberFromDots } from '../utils/format';
 
 interface ApplicationFormProps {
@@ -46,24 +46,26 @@ export function ApplicationForm({
   const { colors, isDark } = useAppTheme();
   const lang = (i18n.language === 'en' ? 'en' : 'id') as 'id' | 'en';
 
-  const [statuses, setStatuses] = useState<StatusItem[]>([]);
-
-  // Core Form Fields
+  const statuses = useMemo<StatusItem[]>(() => getAllStatuses(), []);
   const [companyName, setCompanyName] = useState<string>(initialData?.companyName || '');
   const [position, setPosition] = useState<string>(initialData?.position || '');
   const [source, setSource] = useState<string>(initialData?.source || 'LINKEDIN');
   const [sourceOther, setSourceOther] = useState<string>(initialData?.sourceOther || '');
-  const [statusId, setStatusId] = useState<string>(initialData?.statusId || 'APPLIED');
+  const [statusId, setStatusId] = useState<string>(
+    () =>
+      initialData?.statusId ||
+      statuses.find((s) => s.id === 'APPLIED')?.id ||
+      statuses[0]?.id ||
+      'APPLIED'
+  );
   const [appliedDate, setAppliedDate] = useState<string>(
     initialData?.appliedDate || new Date().toISOString().split('T')[0]
   );
 
-  // Optional Section Accordion
   const [showDetails, setShowDetails] = useState<boolean>(
     isEdit || Boolean(initialData?.salaryMin || initialData?.notes || initialData?.jobUrl)
   );
 
-  // Additional Details Fields
   const [salaryType, setSalaryType] = useState<SalaryType>(initialData?.salaryType || 'EXPECTED');
   const [salaryPeriod, setSalaryPeriod] = useState<SalaryPeriod>(initialData?.salaryPeriod || 'MONTHLY');
   const [salaryMinStr, setSalaryMinStr] = useState<string>(
@@ -83,42 +85,46 @@ export function ApplicationForm({
   const [followUpDate, setFollowUpDate] = useState<string | null>(initialData?.followUpDate || null);
   const [notes, setNotes] = useState<string>(initialData?.notes || '');
 
-  // Date picker states
   const [showAppliedPicker, setShowAppliedPicker] = useState<boolean>(false);
   const [showFollowUpPicker, setShowFollowUpPicker] = useState<boolean>(false);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ companyName?: string; position?: string }>({});
 
-  // Duplicate warning
-  const [duplicateWarning, setDuplicateWarning] = useState<boolean>(false);
-
-  useEffect(() => {
-    const list = getAllStatuses();
-    setStatuses(list);
-    if (!initialData && list.length > 0) {
-      const defaultStatus = list.find((s) => s.id === 'APPLIED') || list[0];
-      setStatusId(defaultStatus.id);
-    }
-  }, [initialData]);
-
-  // Check duplicate while typing
-  useEffect(() => {
+  const duplicateWarning = useMemo(() => {
     if (companyName.trim().length >= 2 && position.trim().length >= 2) {
-      const isDupe = checkDuplicateApplication(companyName, position, initialData?.id);
-      setDuplicateWarning(isDupe);
-    } else {
-      setDuplicateWarning(false);
+      return checkDuplicateApplication(companyName, position, initialData?.id);
     }
+    return false;
   }, [companyName, position, initialData?.id]);
 
+  const inputStyle = (fieldName: string, hasError?: boolean) => [
+    styles.input,
+    {
+      backgroundColor: colors.surface,
+      borderColor: hasError
+        ? colors.danger
+        : focusedField === fieldName
+        ? colors.borderFocus
+        : colors.borderStrong,
+      color: colors.textPrimary,
+    },
+  ];
+
   const handleSubmit = () => {
+    const nextErrors: { companyName?: string; position?: string } = {};
     if (!companyName.trim()) {
-      Alert.alert(t('common.required'), t('form.validationCompanyRequired'));
-      return;
+      nextErrors.companyName = t('form.validationCompanyRequired');
     }
     if (!position.trim()) {
-      Alert.alert(t('common.required'), t('form.validationPositionRequired'));
+      nextErrors.position = t('form.validationPositionRequired');
+    }
+
+    if (nextErrors.companyName || nextErrors.position) {
+      setErrors(nextErrors);
       return;
     }
 
+    setErrors({});
     const salaryMin = parseNumberFromDots(salaryMinStr);
     const salaryMax = parseNumberFromDots(salaryMaxStr);
 
@@ -146,758 +152,784 @@ export function ApplicationForm({
   };
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      contentContainerStyle={styles.contentContainer}
-      keyboardShouldPersistTaps="handled"
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
     >
-      {/* Duplicate Warning Banner */}
-      {duplicateWarning && (
-        <View
-          style={[
-            styles.warningBanner,
-            {
-              backgroundColor: 'rgba(251, 191, 36, 0.12)',
-              borderColor: 'rgba(251, 191, 36, 0.35)',
-            },
-          ]}
-        >
-          <Ionicons name="alert-circle-outline" size={18} color="#FBBF24" />
-          <Text style={[styles.warningText, { color: '#FBBF24' }]}>
-            {t('form.duplicateWarning')}
-          </Text>
-        </View>
-      )}
+      <ScrollView
+        style={[styles.container, { backgroundColor: colors.background }]}
+        contentContainerStyle={styles.contentContainer}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+      >
+        {duplicateWarning && (
+          <View
+            style={[
+              styles.warningBanner,
+              {
+                backgroundColor: colors.warningSoft,
+                borderColor: colors.warning,
+              },
+            ]}
+            accessibilityRole="alert"
+          >
+            <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
+            <Text style={[styles.warningText, { color: colors.warning }]}>
+              {t('form.duplicateWarning')}
+            </Text>
+          </View>
+        )}
 
-      {/* SECTION 1: CORE FIELDS (FAST) */}
-      <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <View style={styles.sectionHeader}>
+        <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
             {t('form.basicSection')}
           </Text>
-        </View>
 
-        {/* Company Name */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-            {t('form.companyName')} <Text style={{ color: colors.danger }}>*</Text>
-          </Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: colors.surfaceElevated,
-                borderColor: colors.border,
-                color: colors.textPrimary,
-              },
-            ]}
-            placeholder={t('form.companyPlaceholder')}
-            placeholderTextColor={colors.textMuted}
-            value={companyName}
-            onChangeText={setCompanyName}
-            autoCapitalize="words"
-          />
-        </View>
-
-        {/* Position */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-            {t('form.position')} <Text style={{ color: colors.danger }}>*</Text>
-          </Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: colors.surfaceElevated,
-                borderColor: colors.border,
-                color: colors.textPrimary,
-              },
-            ]}
-            placeholder={t('form.positionPlaceholder')}
-            placeholderTextColor={colors.textMuted}
-            value={position}
-            onChangeText={setPosition}
-            autoCapitalize="words"
-          />
-        </View>
-
-        {/* Job Source Chips */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-            {t('form.source')} <Text style={{ color: colors.danger }}>*</Text>
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-            {JOB_SOURCES.map((s) => {
-              const isSelected = source === s.key;
-              const label = lang === 'en' ? s.labelEn : s.labelId;
-              return (
-                <TouchableOpacity
-                  key={s.key}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: isSelected ? colors.accentSoft : colors.surfaceElevated,
-                      borderColor: isSelected ? colors.accent : colors.border,
-                    },
-                  ]}
-                  onPress={() => setSource(s.key)}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons
-                    name={s.iconName as any}
-                    size={14}
-                    color={isSelected ? colors.accent : colors.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: isSelected ? colors.accent : colors.textSecondary },
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          {source === 'OTHER' && (
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+              {t('form.companyName')} *
+            </Text>
             <TextInput
+              style={inputStyle('company', Boolean(errors.companyName))}
+              placeholder={t('form.companyPlaceholder')}
+              placeholderTextColor={colors.textMuted}
+              value={companyName}
+              onChangeText={(text) => {
+                setCompanyName(text);
+                if (errors.companyName) setErrors((prev) => ({ ...prev, companyName: undefined }));
+              }}
+              onFocus={() => setFocusedField('company')}
+              onBlur={() => setFocusedField(null)}
+              autoCapitalize="words"
+              accessibilityLabel={t('form.companyName')}
+            />
+            {errors.companyName && (
+              <View style={styles.errorRow}>
+                <Ionicons name="alert-circle-outline" size={14} color={colors.danger} />
+                <Text style={[styles.errorText, { color: colors.danger }]}>
+                  {errors.companyName}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+              {t('form.position')} *
+            </Text>
+            <TextInput
+              style={inputStyle('position', Boolean(errors.position))}
+              placeholder={t('form.positionPlaceholder')}
+              placeholderTextColor={colors.textMuted}
+              value={position}
+              onChangeText={(text) => {
+                setPosition(text);
+                if (errors.position) setErrors((prev) => ({ ...prev, position: undefined }));
+              }}
+              onFocus={() => setFocusedField('position')}
+              onBlur={() => setFocusedField(null)}
+              autoCapitalize="words"
+              accessibilityLabel={t('form.position')}
+            />
+            {errors.position && (
+              <View style={styles.errorRow}>
+                <Ionicons name="alert-circle-outline" size={14} color={colors.danger} />
+                <Text style={[styles.errorText, { color: colors.danger }]}>
+                  {errors.position}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+              {t('form.source')} *
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipsRow}
+            >
+              {JOB_SOURCES.map((s) => {
+                const isSelected = source === s.key;
+                const label = lang === 'en' ? s.labelEn : s.labelId;
+                return (
+                  <TouchableOpacity
+                    key={s.key}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: isSelected ? colors.accentSoft : colors.surface,
+                        borderColor: isSelected ? colors.accent : colors.borderStrong,
+                      },
+                    ]}
+                    onPress={() => setSource(s.key)}
+                    activeOpacity={0.75}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        {
+                          color: isSelected ? colors.accent : colors.textPrimary,
+                          fontWeight: isSelected ? '600' : '400',
+                        },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {source === 'OTHER' && (
+              <TextInput
+                style={[inputStyle('sourceOther'), { marginTop: 8 }]}
+                placeholder={t('form.sourceOtherPlaceholder')}
+                placeholderTextColor={colors.textMuted}
+                value={sourceOther}
+                onChangeText={setSourceOther}
+                onFocus={() => setFocusedField('sourceOther')}
+                onBlur={() => setFocusedField(null)}
+                accessibilityLabel={t('form.sourceOther')}
+              />
+            )}
+          </View>
+
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+              {t('form.status')} *
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipsRow}
+            >
+              {statuses.map((st) => {
+                const isSelected = statusId === st.id;
+                return (
+                  <TouchableOpacity
+                    key={st.id}
+                    onPress={() => setStatusId(st.id)}
+                    activeOpacity={0.75}
+                    style={[
+                      styles.statusSelectPill,
+                      {
+                        borderColor: isSelected ? colors.accent : 'transparent',
+                        backgroundColor: isSelected ? colors.accentSoft : 'transparent',
+                      },
+                    ]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                  >
+                    <StatusBadge status={st} size="sm" />
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+              {t('form.appliedDate')} *
+            </Text>
+            <TouchableOpacity
               style={[
-                styles.input,
+                styles.datePickerBtn,
                 {
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.border,
-                  color: colors.textPrimary,
-                  marginTop: 8,
+                  backgroundColor: colors.surface,
+                  borderColor: colors.borderStrong,
                 },
               ]}
-              placeholder={t('form.sourceOtherPlaceholder')}
-              placeholderTextColor={colors.textMuted}
-              value={sourceOther}
-              onChangeText={setSourceOther}
-            />
-          )}
+              onPress={() => setShowAppliedPicker(true)}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('form.appliedDate')}: ${appliedDate}`}
+            >
+              <Ionicons name="calendar-outline" size={16} color={colors.accent} />
+              <Text style={[styles.dateText, { color: colors.textPrimary }]}>{appliedDate}</Text>
+            </TouchableOpacity>
+
+            {showAppliedPicker && (
+              <DateTimePicker
+                value={new Date(appliedDate)}
+                mode="date"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={(_, date) => {
+                  setShowAppliedPicker(false);
+                  if (date) {
+                    setAppliedDate(date.toISOString().split('T')[0]);
+                  }
+                }}
+              />
+            )}
+          </View>
         </View>
 
-        {/* Initial Status Selector */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-            {t('form.status')} <Text style={{ color: colors.danger }}>*</Text>
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-            {statuses.map((st) => {
-              const isSelected = statusId === st.id;
-              return (
-                <TouchableOpacity
-                  key={st.id}
-                  onPress={() => setStatusId(st.id)}
-                  activeOpacity={0.7}
-                  style={[
-                    styles.statusPillWrapper,
-                    isSelected && { borderColor: colors.accent, borderWidth: 1.5 },
-                  ]}
-                >
-                  <StatusBadge status={st} size="sm" />
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
+        <View style={[styles.sectionDivider, { backgroundColor: colors.border }]} />
 
-        {/* Applied Date */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-            {t('form.appliedDate')} <Text style={{ color: colors.danger }}>*</Text>
-          </Text>
+        <View style={styles.section}>
           <TouchableOpacity
-            style={[
-              styles.datePickerBtn,
-              {
-                backgroundColor: colors.surfaceElevated,
-                borderColor: colors.border,
-              },
-            ]}
-            onPress={() => setShowAppliedPicker(true)}
-            activeOpacity={0.7}
+            style={styles.accordionHeader}
+            onPress={() => setShowDetails(!showDetails)}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showDetails }}
           >
-            <Ionicons name="calendar-outline" size={16} color={colors.accent} />
-            <Text style={[styles.dateText, { color: colors.textPrimary }]}>
-              {appliedDate}
-            </Text>
-          </TouchableOpacity>
-
-          {showAppliedPicker && (
-            <DateTimePicker
-              value={new Date(appliedDate)}
-              mode="date"
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(event, date) => {
-                setShowAppliedPicker(false);
-                if (date) {
-                  setAppliedDate(date.toISOString().split('T')[0]);
-                }
-              }}
-            />
-          )}
-        </View>
-      </View>
-
-      {/* SECTION 2: ACCORDION FOR SALARY & ADDITIONAL DETAILS */}
-      <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <TouchableOpacity
-          style={styles.accordionHeader}
-          onPress={() => setShowDetails(!showDetails)}
-          activeOpacity={0.8}
-        >
-          <View style={styles.accordionTitleRow}>
-            <Ionicons
-              name="cash-outline"
-              size={18}
-              color={colors.accent}
-            />
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
               {t('form.detailsSection')}
             </Text>
-          </View>
-          <Ionicons
-            name={showDetails ? 'chevron-up' : 'chevron-down'}
-            size={18}
-            color={colors.textSecondary}
-          />
-        </TouchableOpacity>
+            <Ionicons
+              name={showDetails ? 'chevron-up' : 'chevron-down'}
+              size={20}
+              color={colors.textSecondary}
+            />
+          </TouchableOpacity>
 
-        {showDetails && (
-          <View style={styles.accordionBody}>
-            {/* Salary Type Selector */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                {t('form.salaryType')}
-              </Text>
-              <View style={styles.segmentedRow}>
-                {(['POSTED', 'EXPECTED', 'OFFERED'] as SalaryType[]).map((st) => {
-                  const isSelected = salaryType === st;
-                  const label =
-                    st === 'POSTED'
-                      ? t('form.salaryTypePosted')
-                      : st === 'EXPECTED'
-                      ? t('form.salaryTypeExpected')
-                      : t('form.salaryTypeOffered');
-                  return (
-                    <TouchableOpacity
-                      key={st}
-                      style={[
-                        styles.segmentedBtn,
-                        {
-                          backgroundColor: isSelected ? colors.surfaceHighlight : colors.surfaceElevated,
-                          borderColor: isSelected ? colors.accent : colors.border,
-                        },
-                      ]}
-                      onPress={() => setSalaryType(st)}
-                    >
-                      <Text
-                        style={[
-                          styles.segmentedText,
-                          {
-                            color: isSelected ? colors.accent : colors.textSecondary,
-                            fontWeight: isSelected ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* Salary Min & Max */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                {t('form.salaryInfo')} (Rp)
-              </Text>
-              <View style={styles.twoColumnRow}>
-                <View style={{ flex: 1 }}>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      {
-                        backgroundColor: colors.surfaceElevated,
-                        borderColor: colors.border,
-                        color: colors.textPrimary,
-                      },
-                    ]}
-                    placeholder={t('form.salaryMin')}
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType="numeric"
-                    value={salaryMinStr}
-                    onChangeText={(val) => setSalaryMinStr(formatNumberWithDots(val))}
-                  />
-                </View>
-                <Text style={[styles.separator, { color: colors.textMuted }]}>-</Text>
-                <View style={{ flex: 1 }}>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      {
-                        backgroundColor: colors.surfaceElevated,
-                        borderColor: colors.border,
-                        color: colors.textPrimary,
-                      },
-                    ]}
-                    placeholder={t('form.salaryMax')}
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType="numeric"
-                    value={salaryMaxStr}
-                    onChangeText={(val) => setSalaryMaxStr(formatNumberWithDots(val))}
-                  />
-                </View>
-              </View>
-            </View>
-
-            {/* Salary Period (Monthly / Yearly) */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                {t('form.salaryPeriod')}
-              </Text>
-              <View style={styles.segmentedRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.segmentedBtn,
-                    {
-                      backgroundColor: salaryPeriod === 'MONTHLY' ? colors.surfaceHighlight : colors.surfaceElevated,
-                      borderColor: salaryPeriod === 'MONTHLY' ? colors.accent : colors.border,
-                    },
-                  ]}
-                  onPress={() => setSalaryPeriod('MONTHLY')}
-                >
-                  <Text
-                    style={[
-                      styles.segmentedText,
-                      { color: salaryPeriod === 'MONTHLY' ? colors.accent : colors.textSecondary },
-                    ]}
-                  >
-                    {t('form.monthly')}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.segmentedBtn,
-                    {
-                      backgroundColor: salaryPeriod === 'YEARLY' ? colors.surfaceHighlight : colors.surfaceElevated,
-                      borderColor: salaryPeriod === 'YEARLY' ? colors.accent : colors.border,
-                    },
-                  ]}
-                  onPress={() => setSalaryPeriod('YEARLY')}
-                >
-                  <Text
-                    style={[
-                      styles.segmentedText,
-                      { color: salaryPeriod === 'YEARLY' ? colors.accent : colors.textSecondary },
-                    ]}
-                  >
-                    {t('form.yearly')}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Work Type (WFO/Hybrid/Remote) */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                {t('form.workType')}
-              </Text>
-              <View style={styles.chipsRow}>
-                {(['ONSITE', 'HYBRID', 'REMOTE'] as WorkType[]).map((wt) => {
-                  const isSelected = workType === wt;
-                  const label =
-                    wt === 'ONSITE'
-                      ? t('form.onsite')
-                      : wt === 'HYBRID'
-                      ? t('form.hybrid')
-                      : t('form.remote');
-                  return (
-                    <TouchableOpacity
-                      key={wt}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: isSelected ? colors.accentSoft : colors.surfaceElevated,
-                          borderColor: isSelected ? colors.accent : colors.border,
-                        },
-                      ]}
-                      onPress={() => setWorkType(isSelected ? null : wt)}
-                    >
-                      <Text
-                        style={[
-                          styles.chipText,
-                          { color: isSelected ? colors.accent : colors.textSecondary },
-                        ]}
-                      >
-                        {label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* Employment Type (Fulltime/Contract/Intern) */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                {t('form.employmentType')}
-              </Text>
-              <View style={styles.chipsRow}>
-                {(['FULL_TIME', 'CONTRACT', 'INTERNSHIP', 'FREELANCE'] as EmploymentType[]).map(
-                  (et) => {
-                    const isSelected = employmentType === et;
+          {showDetails && (
+            <View style={styles.accordionBody}>
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                  {t('form.salaryType')}
+                </Text>
+                <View style={styles.segmentedRow}>
+                  {(['POSTED', 'EXPECTED', 'OFFERED'] as SalaryType[]).map((st) => {
+                    const isSelected = salaryType === st;
                     const label =
-                      et === 'FULL_TIME'
-                        ? t('form.fullTime')
-                        : et === 'CONTRACT'
-                        ? t('form.contract')
-                        : et === 'INTERNSHIP'
-                        ? t('form.internship')
-                        : t('form.freelance');
+                      st === 'POSTED'
+                        ? t('form.salaryTypePosted')
+                        : st === 'EXPECTED'
+                        ? t('form.salaryTypeExpected')
+                        : t('form.salaryTypeOffered');
                     return (
                       <TouchableOpacity
-                        key={et}
+                        key={st}
                         style={[
-                          styles.chip,
+                          styles.segmentedBtn,
                           {
-                            backgroundColor: isSelected ? colors.accentSoft : colors.surfaceElevated,
+                            backgroundColor: isSelected
+                              ? colors.accentSoft
+                              : isDark
+                              ? colors.surface
+                              : colors.surfaceSecondary,
                             borderColor: isSelected ? colors.accent : colors.border,
                           },
                         ]}
-                        onPress={() => setEmploymentType(isSelected ? null : et)}
+                        onPress={() => setSalaryType(st)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: isSelected }}
                       >
                         <Text
                           style={[
-                            styles.chipText,
-                            { color: isSelected ? colors.accent : colors.textSecondary },
+                            styles.segmentedText,
+                            {
+                              color: isSelected ? colors.accent : colors.textPrimary,
+                              fontWeight: isSelected ? '600' : '400',
+                            },
                           ]}
                         >
                           {label}
                         </Text>
                       </TouchableOpacity>
                     );
-                  }
-                )}
+                  })}
+                </View>
               </View>
-            </View>
 
-            {/* Location */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                {t('form.location')}
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.border,
-                    color: colors.textPrimary,
-                  },
-                ]}
-                placeholder={t('form.locationPlaceholder')}
-                placeholderTextColor={colors.textMuted}
-                value={location}
-                onChangeText={setLocation}
-              />
-            </View>
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                  {t('form.salaryInfo')} (IDR)
+                </Text>
+                <View style={styles.twoColumnRow}>
+                  <View style={styles.flex}>
+                    <TextInput
+                      style={inputStyle('salaryMin')}
+                      placeholder={t('form.salaryMin')}
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="numeric"
+                      value={salaryMinStr}
+                      onChangeText={(val) => setSalaryMinStr(formatNumberWithDots(val))}
+                      onFocus={() => setFocusedField('salaryMin')}
+                      onBlur={() => setFocusedField(null)}
+                      accessibilityLabel={t('form.salaryMin')}
+                    />
+                  </View>
+                  <Text style={[styles.separator, { color: colors.textMuted }]}>-</Text>
+                  <View style={styles.flex}>
+                    <TextInput
+                      style={inputStyle('salaryMax')}
+                      placeholder={t('form.salaryMax')}
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="numeric"
+                      value={salaryMaxStr}
+                      onChangeText={(val) => setSalaryMaxStr(formatNumberWithDots(val))}
+                      onFocus={() => setFocusedField('salaryMax')}
+                      onBlur={() => setFocusedField(null)}
+                      accessibilityLabel={t('form.salaryMax')}
+                    />
+                  </View>
+                </View>
+              </View>
 
-            {/* Job URL */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                {t('form.jobUrl')}
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.border,
-                    color: colors.textPrimary,
-                  },
-                ]}
-                placeholder={t('form.jobUrlPlaceholder')}
-                placeholderTextColor={colors.textMuted}
-                value={jobUrl}
-                onChangeText={setJobUrl}
-                autoCapitalize="none"
-                keyboardType="url"
-              />
-            </View>
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                  {t('form.salaryPeriod')}
+                </Text>
+                <View style={styles.segmentedRow}>
+                  {(['MONTHLY', 'YEARLY'] as SalaryPeriod[]).map((period) => {
+                    const isSelected = salaryPeriod === period;
+                    return (
+                      <TouchableOpacity
+                        key={period}
+                        style={[
+                          styles.segmentedBtn,
+                          {
+                            backgroundColor: isSelected
+                              ? colors.accentSoft
+                              : isDark
+                              ? colors.surface
+                              : colors.surfaceSecondary,
+                            borderColor: isSelected ? colors.accent : colors.border,
+                          },
+                        ]}
+                        onPress={() => setSalaryPeriod(period)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: isSelected }}
+                      >
+                        <Text
+                          style={[
+                            styles.segmentedText,
+                            {
+                              color: isSelected ? colors.accent : colors.textPrimary,
+                              fontWeight: isSelected ? '600' : '400',
+                            },
+                          ]}
+                        >
+                          {period === 'MONTHLY' ? t('form.monthly') : t('form.yearly')}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
 
-            {/* Recruiter Contact */}
-            <View style={styles.twoColumnRow}>
-              <View style={{ flex: 1 }}>
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                  {t('form.workType')}
+                </Text>
+                <View style={styles.wrapRow}>
+                  {(['ONSITE', 'HYBRID', 'REMOTE'] as WorkType[]).map((wt) => {
+                    const isSelected = workType === wt;
+                    const label =
+                      wt === 'ONSITE'
+                        ? t('form.onsite')
+                        : wt === 'HYBRID'
+                        ? t('form.hybrid')
+                        : t('form.remote');
+                    return (
+                      <TouchableOpacity
+                        key={wt}
+                        style={[
+                          styles.chip,
+                          {
+                            backgroundColor: isSelected ? colors.accentSoft : colors.surface,
+                            borderColor: isSelected ? colors.accent : colors.borderStrong,
+                          },
+                        ]}
+                        onPress={() => setWorkType(isSelected ? null : wt)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: isSelected }}
+                      >
+                        <Text
+                          style={[
+                            styles.chipText,
+                            {
+                              color: isSelected ? colors.accent : colors.textPrimary,
+                              fontWeight: isSelected ? '600' : '400',
+                            },
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                  {t('form.employmentType')}
+                </Text>
+                <View style={styles.wrapRow}>
+                  {(['FULL_TIME', 'CONTRACT', 'INTERNSHIP', 'FREELANCE'] as EmploymentType[]).map(
+                    (et) => {
+                      const isSelected = employmentType === et;
+                      const label =
+                        et === 'FULL_TIME'
+                          ? t('form.fullTime')
+                          : et === 'CONTRACT'
+                          ? t('form.contract')
+                          : et === 'INTERNSHIP'
+                          ? t('form.internship')
+                          : t('form.freelance');
+                      return (
+                        <TouchableOpacity
+                          key={et}
+                          style={[
+                            styles.chip,
+                            {
+                              backgroundColor: isSelected ? colors.accentSoft : colors.surface,
+                              borderColor: isSelected ? colors.accent : colors.borderStrong,
+                            },
+                          ]}
+                          onPress={() => setEmploymentType(isSelected ? null : et)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: isSelected }}
+                        >
+                          <Text
+                            style={[
+                              styles.chipText,
+                              {
+                                color: isSelected ? colors.accent : colors.textPrimary,
+                                fontWeight: isSelected ? '600' : '400',
+                              },
+                            ]}
+                          >
+                            {label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    }
+                  )}
+                </View>
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                  {t('form.location')}
+                </Text>
+                <TextInput
+                  style={inputStyle('location')}
+                  placeholder={t('form.locationPlaceholder')}
+                  placeholderTextColor={colors.textMuted}
+                  value={location}
+                  onChangeText={setLocation}
+                  onFocus={() => setFocusedField('location')}
+                  onBlur={() => setFocusedField(null)}
+                  accessibilityLabel={t('form.location')}
+                />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                  {t('form.jobUrl')}
+                </Text>
+                <TextInput
+                  style={inputStyle('jobUrl')}
+                  placeholder={t('form.jobUrlPlaceholder')}
+                  placeholderTextColor={colors.textMuted}
+                  value={jobUrl}
+                  onChangeText={setJobUrl}
+                  onFocus={() => setFocusedField('jobUrl')}
+                  onBlur={() => setFocusedField(null)}
+                  autoCapitalize="none"
+                  keyboardType="url"
+                  accessibilityLabel={t('form.jobUrl')}
+                />
+              </View>
+
+              <View style={styles.fieldGroup}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                   {t('form.contactName')}
                 </Text>
                 <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.surfaceElevated,
-                      borderColor: colors.border,
-                      color: colors.textPrimary,
-                    },
-                  ]}
+                  style={inputStyle('contactName')}
                   placeholder={t('form.contactNamePlaceholder')}
                   placeholderTextColor={colors.textMuted}
                   value={contactName}
                   onChangeText={setContactName}
+                  onFocus={() => setFocusedField('contactName')}
+                  onBlur={() => setFocusedField(null)}
+                  accessibilityLabel={t('form.contactName')}
                 />
               </View>
-              <View style={{ flex: 1 }}>
+
+              <View style={styles.fieldGroup}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                   {t('form.contactInfo')}
                 </Text>
                 <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.surfaceElevated,
-                      borderColor: colors.border,
-                      color: colors.textPrimary,
-                    },
-                  ]}
+                  style={inputStyle('contactInfo')}
                   placeholder={t('form.contactInfoPlaceholder')}
                   placeholderTextColor={colors.textMuted}
                   value={contactInfo}
                   onChangeText={setContactInfo}
+                  onFocus={() => setFocusedField('contactInfo')}
+                  onBlur={() => setFocusedField(null)}
+                  accessibilityLabel={t('form.contactInfo')}
                 />
               </View>
-            </View>
 
-            {/* Follow-up Reminder Date */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                {t('form.followUpDate')}
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TouchableOpacity
-                  style={[
-                    styles.datePickerBtn,
-                    {
-                      flex: 1,
-                      backgroundColor: colors.surfaceElevated,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                  onPress={() => setShowFollowUpPicker(true)}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons name="notifications-outline" size={16} color={colors.accent} />
-                  <Text
-                    style={[
-                      styles.dateText,
-                      { color: followUpDate ? colors.textPrimary : colors.textMuted },
-                    ]}
-                  >
-                    {followUpDate || 'Pilih tanggal pengingat'}
-                  </Text>
-                </TouchableOpacity>
-                {followUpDate && (
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                  {t('form.followUpDate')}
+                </Text>
+                <View style={styles.dateActionRow}>
                   <TouchableOpacity
                     style={[
-                      styles.clearDateBtn,
-                      { backgroundColor: colors.surfaceHighlight, borderColor: colors.border },
+                      styles.datePickerBtn,
+                      styles.flex,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.borderStrong,
+                      },
                     ]}
-                    onPress={() => setFollowUpDate(null)}
+                    onPress={() => setShowFollowUpPicker(true)}
+                    activeOpacity={0.75}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('form.followUpDate')}
                   >
-                    <Ionicons name="close" size={16} color={colors.textSecondary} />
+                    <Ionicons name="notifications-outline" size={16} color={colors.accent} />
+                    <Text
+                      style={[
+                        styles.dateText,
+                        { color: followUpDate ? colors.textPrimary : colors.textMuted },
+                      ]}
+                    >
+                      {followUpDate || t('form.followUpPlaceholder')}
+                    </Text>
                   </TouchableOpacity>
+                  {followUpDate && (
+                    <TouchableOpacity
+                      style={[
+                        styles.clearDateBtn,
+                        {
+                          backgroundColor: colors.secondaryButtonBg,
+                          borderColor: colors.borderStrong,
+                        },
+                      ]}
+                      onPress={() => setFollowUpDate(null)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('form.clearDate')}
+                    >
+                      <Ionicons name="close" size={18} color={colors.textSecondary} />
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {showFollowUpPicker && (
+                  <DateTimePicker
+                    value={followUpDate ? new Date(followUpDate) : new Date()}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    onChange={(_, date) => {
+                      setShowFollowUpPicker(false);
+                      if (date) {
+                        setFollowUpDate(date.toISOString().split('T')[0]);
+                      }
+                    }}
+                  />
                 )}
               </View>
 
-              {showFollowUpPicker && (
-                <DateTimePicker
-                  value={followUpDate ? new Date(followUpDate) : new Date()}
-                  mode="date"
-                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                  onChange={(event, date) => {
-                    setShowFollowUpPicker(false);
-                    if (date) {
-                      setFollowUpDate(date.toISOString().split('T')[0]);
-                    }
-                  }}
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                  {t('form.notes')}
+                </Text>
+                <TextInput
+                  style={[
+                    styles.textArea,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor:
+                        focusedField === 'notes' ? colors.borderFocus : colors.borderStrong,
+                      color: colors.textPrimary,
+                    },
+                  ]}
+                  placeholder={t('form.notesPlaceholder')}
+                  placeholderTextColor={colors.textMuted}
+                  value={notes}
+                  onChangeText={setNotes}
+                  onFocus={() => setFocusedField('notes')}
+                  onBlur={() => setFocusedField(null)}
+                  multiline
+                  numberOfLines={4}
+                  accessibilityLabel={t('form.notes')}
                 />
-              )}
+              </View>
             </View>
+          )}
+        </View>
 
-            {/* Notes */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                {t('form.notes')}
-              </Text>
-              <TextInput
-                style={[
-                  styles.textArea,
-                  {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.border,
-                    color: colors.textPrimary,
-                  },
-                ]}
-                placeholder={t('form.notesPlaceholder')}
-                placeholderTextColor={colors.textMuted}
-                value={notes}
-                onChangeText={setNotes}
-                multiline
-                numberOfLines={3}
-              />
-            </View>
-          </View>
-        )}
-      </View>
+        <View style={styles.buttonRow}>
+          <TouchableOpacity
+            style={[
+              styles.cancelBtn,
+              {
+                backgroundColor: colors.secondaryButtonBg,
+                borderColor: colors.border,
+              },
+            ]}
+            onPress={onCancel}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.cancelBtnText, { color: colors.secondaryButtonText }]}>
+              {t('common.cancel')}
+            </Text>
+          </TouchableOpacity>
 
-      {/* Action Buttons */}
-      <View style={styles.buttonRow}>
-        <TouchableOpacity
-          style={[styles.cancelBtn, { borderColor: colors.border }]}
-          onPress={onCancel}
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.cancelBtnText, { color: colors.textSecondary }]}>
-            {t('common.cancel')}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.submitBtn, { backgroundColor: colors.primaryButtonBg }]}
-          onPress={handleSubmit}
-          activeOpacity={0.85}
-        >
-          <Text style={[styles.submitBtnText, { color: colors.primaryButtonText }]}>
-            {t('common.save')}
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </ScrollView>
+          <TouchableOpacity
+            style={[styles.submitBtn, { backgroundColor: colors.primaryButtonBg }]}
+            onPress={handleSubmit}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.submitBtnText, { color: colors.primaryButtonText }]}>
+              {t('common.save')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   container: {
     flex: 1,
   },
   contentContainer: {
-    padding: 16,
-    gap: 16,
-    paddingBottom: 40,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 64,
+    gap: 20,
   },
   warningBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 12,
+    gap: 10,
+    padding: 14,
+    borderRadius: Radii.lg,
     borderWidth: 1,
   },
   warningText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
+    lineHeight: 19,
     flex: 1,
   },
-  sectionCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
-    gap: 14,
+  section: {
+    gap: 16,
   },
-  sectionHeader: {
-    marginBottom: 4,
+  sectionDivider: {
+    height: 1,
   },
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '600',
     letterSpacing: -0.2,
   },
   accordionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 2,
-  },
-  accordionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    minHeight: 44,
   },
   accordionBody: {
-    gap: 14,
-    marginTop: 10,
-    paddingTop: 12,
-    borderTopWidth: 0.5,
-    borderTopColor: 'rgba(255,255,255,0.08)',
+    gap: 16,
   },
   fieldGroup: {
     gap: 6,
   },
   fieldLabel: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '500',
   },
   input: {
-    borderRadius: 10,
+    height: 48,
+    borderRadius: Radii.full,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 13,
+    paddingHorizontal: 16,
+    fontSize: 15,
   },
   textArea: {
-    borderRadius: 10,
+    borderRadius: Radii.lg,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 13,
-    minHeight: 80,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 15,
+    minHeight: 96,
     textAlignVertical: 'top',
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
+  errorText: {
+    fontSize: 13,
+    fontWeight: '500',
   },
   chipsRow: {
     flexDirection: 'row',
     gap: 8,
+    paddingVertical: 2,
+  },
+  wrapRow: {
+    flexDirection: 'row',
     flexWrap: 'wrap',
+    gap: 8,
   },
   chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: Radii.full,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chipText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 13,
   },
-  statusPillWrapper: {
-    borderRadius: 999,
+  statusSelectPill: {
+    borderRadius: Radii.full,
+    borderWidth: 1.5,
+    padding: 4,
+  },
+  dateActionRow: {
+    flexDirection: 'row',
+    gap: 8,
   },
   datePickerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
+    gap: 10,
+    height: 48,
+    paddingHorizontal: 16,
+    borderRadius: Radii.full,
     borderWidth: 1,
   },
   clearDateBtn: {
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: Radii.full,
     borderWidth: 1,
   },
   dateText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
   segmentedRow: {
     flexDirection: 'row',
@@ -905,14 +937,15 @@ const styles = StyleSheet.create({
   },
   segmentedBtn: {
     flex: 1,
-    paddingVertical: 8,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 999,
+    borderRadius: Radii.full,
     borderWidth: 1,
+    paddingHorizontal: 8,
   },
   segmentedText: {
-    fontSize: 11,
+    fontSize: 13,
   },
   twoColumnRow: {
     flexDirection: 'row',
@@ -921,7 +954,7 @@ const styles = StyleSheet.create({
   },
   separator: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   buttonRow: {
     flexDirection: 'row',
@@ -930,26 +963,25 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    paddingVertical: 13,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
+    borderRadius: Radii.full,
     borderWidth: 1,
   },
   cancelBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '500',
   },
   submitBtn: {
     flex: 2,
-    paddingVertical: 13,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
+    borderRadius: Radii.full,
   },
   submitBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
   },
 });
-

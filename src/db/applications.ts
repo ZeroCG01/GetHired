@@ -1,18 +1,18 @@
-import { getDatabase } from './client';
 import {
-  ApplicationFilterTab,
-  ApplicationSortBy,
-  JobApplication,
-  SalaryPeriod,
-  SalaryType,
-  StatusColorKey,
-  StatusGroup,
-  StatusItem,
-  WorkType,
-  EmploymentType,
-} from '../types';
-import { generateUUID } from '../utils/uuid';
-import { addStatusHistory } from './statuses';
+    ApplicationFilterTab,
+    ApplicationSortBy,
+    EmploymentType,
+    JobApplication,
+    SalaryPeriod,
+    SalaryType,
+    StatusColorKey,
+    StatusGroup,
+    StatusItem,
+    WorkType,
+} from "../types";
+import { generateUUID } from "../utils/uuid";
+import { getDatabase } from "./client";
+import { addStatusHistory } from "./statuses";
 
 interface ApplicationRow {
   id: string;
@@ -37,7 +37,6 @@ interface ApplicationRow {
   notes: string | null;
   created_at: string;
   updated_at: string;
-  // joined status fields
   status_label_id: string;
   status_label_en: string;
   status_color_key: string;
@@ -51,8 +50,8 @@ function mapApplicationRow(r: ApplicationRow): JobApplication {
     id: r.status_id,
     labelId: r.status_label_id,
     labelEn: r.status_label_en,
-    colorKey: (r.status_color_key || 'slate') as StatusColorKey,
-    group: (r.status_group_name || 'ACTIVE') as StatusGroup,
+    colorKey: (r.status_color_key || "slate") as StatusColorKey,
+    group: (r.status_group_name || "ACTIVE") as StatusGroup,
     sortOrder: r.status_sort_order,
     isDefault: r.status_is_default === 1,
   };
@@ -67,7 +66,7 @@ function mapApplicationRow(r: ApplicationRow): JobApplication {
     appliedDate: r.applied_date,
     salaryMin: r.salary_min,
     salaryMax: r.salary_max,
-    salaryCurrency: r.salary_currency || 'IDR',
+    salaryCurrency: r.salary_currency || "IDR",
     salaryPeriod: r.salary_period as SalaryPeriod | null,
     salaryType: r.salary_type as SalaryType | null,
     workType: r.work_type as WorkType | null,
@@ -96,49 +95,50 @@ export function getApplications(options?: {
   const conditions: string[] = [];
   const params: (string | number)[] = [];
 
-  if (options?.tab === 'ACTIVE') {
-    conditions.push('s.group_name = ?');
-    params.push('ACTIVE');
-  } else if (options?.tab === 'COMPLETED') {
-    conditions.push('s.group_name = ?');
-    params.push('COMPLETED');
+  if (options?.tab === "ACTIVE") {
+    conditions.push("s.group_name = ?");
+    params.push("ACTIVE");
+  } else if (options?.tab === "COMPLETED") {
+    conditions.push("s.group_name = ?");
+    params.push("COMPLETED");
   }
 
   if (options?.search && options.search.trim().length > 0) {
-    conditions.push('(a.company_name LIKE ? OR a.position LIKE ?)');
+    conditions.push("(a.company_name LIKE ? OR a.position LIKE ?)");
     const searchTerm = `%${options.search.trim()}%`;
     params.push(searchTerm, searchTerm);
   }
 
-  if (options?.source && options.source !== 'ALL') {
-    conditions.push('a.source = ?');
+  if (options?.source && options.source !== "ALL") {
+    conditions.push("a.source = ?");
     params.push(options.source);
   }
 
-  if (options?.statusId && options.statusId !== 'ALL') {
-    conditions.push('a.status_id = ?');
+  if (options?.statusId && options.statusId !== "ALL") {
+    conditions.push("a.status_id = ?");
     params.push(options.statusId);
   }
 
-  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const whereClause =
+    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-  let orderBy = 'ORDER BY a.applied_date DESC, a.created_at DESC';
+  let orderBy = "ORDER BY a.applied_date DESC, a.created_at DESC";
   switch (options?.sortBy) {
-    case 'applied_asc':
-      orderBy = 'ORDER BY a.applied_date ASC, a.created_at ASC';
+    case "applied_asc":
+      orderBy = "ORDER BY a.applied_date ASC, a.created_at ASC";
       break;
-    case 'company_asc':
-      orderBy = 'ORDER BY a.company_name COLLATE NOCASE ASC';
+    case "company_asc":
+      orderBy = "ORDER BY a.company_name COLLATE NOCASE ASC";
       break;
-    case 'company_desc':
-      orderBy = 'ORDER BY a.company_name COLLATE NOCASE DESC';
+    case "company_desc":
+      orderBy = "ORDER BY a.company_name COLLATE NOCASE DESC";
       break;
-    case 'updated_desc':
-      orderBy = 'ORDER BY a.updated_at DESC';
+    case "updated_desc":
+      orderBy = "ORDER BY a.updated_at DESC";
       break;
-    case 'applied_desc':
+    case "applied_desc":
     default:
-      orderBy = 'ORDER BY a.applied_date DESC, a.created_at DESC';
+      orderBy = "ORDER BY a.applied_date DESC, a.created_at DESC";
       break;
   }
 
@@ -184,7 +184,7 @@ export function getApplicationById(id: string): JobApplication | null {
 export function checkDuplicateApplication(
   companyName: string,
   position: string,
-  excludeId?: string
+  excludeId?: string,
 ): boolean {
   const db = getDatabase();
   const query = excludeId
@@ -205,7 +205,7 @@ export function checkDuplicateApplication(
 }
 
 export function createApplication(
-  data: Omit<JobApplication, 'id' | 'createdAt' | 'updatedAt' | 'status'>
+  data: Omit<JobApplication, "id" | "createdAt" | "updatedAt" | "status">,
 ): JobApplication {
   const db = getDatabase();
   const id = generateUUID();
@@ -228,7 +228,7 @@ export function createApplication(
       data.appliedDate,
       data.salaryMin ?? null,
       data.salaryMax ?? null,
-      data.salaryCurrency || 'IDR',
+      data.salaryCurrency || "IDR",
       data.salaryPeriod ?? null,
       data.salaryType ?? null,
       data.workType ?? null,
@@ -241,15 +241,14 @@ export function createApplication(
       data.notes ?? null,
       now,
       now,
-    ]
+    ],
   );
 
-  // Automatically record initial status in history
   addStatusHistory({
     applicationId: id,
     fromStatusId: null,
     toStatusId: data.statusId,
-    note: 'Initial application logged',
+    note: "Initial application logged",
     changedAt: data.appliedDate ? `${data.appliedDate}T00:00:00.000Z` : now,
   });
 
@@ -258,7 +257,9 @@ export function createApplication(
 
 export function updateApplication(
   id: string,
-  data: Partial<Omit<JobApplication, 'id' | 'createdAt' | 'updatedAt' | 'status'>>
+  data: Partial<
+    Omit<JobApplication, "id" | "createdAt" | "updatedAt" | "status">
+  >,
 ): void {
   const db = getDatabase();
   const existing = getApplicationById(id);
@@ -266,13 +267,12 @@ export function updateApplication(
 
   const now = new Date().toISOString();
 
-  // If status changed, record in status history
   if (data.statusId && data.statusId !== existing.statusId) {
     addStatusHistory({
       applicationId: id,
       fromStatusId: existing.statusId,
       toStatusId: data.statusId,
-      note: 'Status updated from edit screen',
+      note: "Status updated from edit screen",
       changedAt: now,
     });
   }
@@ -301,28 +301,58 @@ export function updateApplication(
       updated_at = ?
     WHERE id = ?`,
     [
-      data.companyName !== undefined ? data.companyName.trim() : existing.companyName,
+      data.companyName !== undefined
+        ? data.companyName.trim()
+        : existing.companyName,
       data.position !== undefined ? data.position.trim() : existing.position,
       data.source !== undefined ? data.source : existing.source,
-      data.sourceOther !== undefined ? (data.sourceOther ?? null) : (existing.sourceOther ?? null),
+      data.sourceOther !== undefined
+        ? (data.sourceOther ?? null)
+        : (existing.sourceOther ?? null),
       data.statusId !== undefined ? data.statusId : existing.statusId,
       data.appliedDate !== undefined ? data.appliedDate : existing.appliedDate,
-      data.salaryMin !== undefined ? (data.salaryMin ?? null) : (existing.salaryMin ?? null),
-      data.salaryMax !== undefined ? (data.salaryMax ?? null) : (existing.salaryMax ?? null),
-      data.salaryCurrency !== undefined ? (data.salaryCurrency || 'IDR') : (existing.salaryCurrency || 'IDR'),
-      data.salaryPeriod !== undefined ? (data.salaryPeriod ?? null) : (existing.salaryPeriod ?? null),
-      data.salaryType !== undefined ? (data.salaryType ?? null) : (existing.salaryType ?? null),
-      data.workType !== undefined ? (data.workType ?? null) : (existing.workType ?? null),
-      data.employmentType !== undefined ? (data.employmentType ?? null) : (existing.employmentType ?? null),
-      data.location !== undefined ? (data.location ?? null) : (existing.location ?? null),
-      data.jobUrl !== undefined ? (data.jobUrl ?? null) : (existing.jobUrl ?? null),
-      data.contactName !== undefined ? (data.contactName ?? null) : (existing.contactName ?? null),
-      data.contactInfo !== undefined ? (data.contactInfo ?? null) : (existing.contactInfo ?? null),
-      data.followUpDate !== undefined ? (data.followUpDate ?? null) : (existing.followUpDate ?? null),
-      data.notes !== undefined ? (data.notes ?? null) : (existing.notes ?? null),
+      data.salaryMin !== undefined
+        ? (data.salaryMin ?? null)
+        : (existing.salaryMin ?? null),
+      data.salaryMax !== undefined
+        ? (data.salaryMax ?? null)
+        : (existing.salaryMax ?? null),
+      data.salaryCurrency !== undefined
+        ? data.salaryCurrency || "IDR"
+        : existing.salaryCurrency || "IDR",
+      data.salaryPeriod !== undefined
+        ? (data.salaryPeriod ?? null)
+        : (existing.salaryPeriod ?? null),
+      data.salaryType !== undefined
+        ? (data.salaryType ?? null)
+        : (existing.salaryType ?? null),
+      data.workType !== undefined
+        ? (data.workType ?? null)
+        : (existing.workType ?? null),
+      data.employmentType !== undefined
+        ? (data.employmentType ?? null)
+        : (existing.employmentType ?? null),
+      data.location !== undefined
+        ? (data.location ?? null)
+        : (existing.location ?? null),
+      data.jobUrl !== undefined
+        ? (data.jobUrl ?? null)
+        : (existing.jobUrl ?? null),
+      data.contactName !== undefined
+        ? (data.contactName ?? null)
+        : (existing.contactName ?? null),
+      data.contactInfo !== undefined
+        ? (data.contactInfo ?? null)
+        : (existing.contactInfo ?? null),
+      data.followUpDate !== undefined
+        ? (data.followUpDate ?? null)
+        : (existing.followUpDate ?? null),
+      data.notes !== undefined
+        ? (data.notes ?? null)
+        : (existing.notes ?? null),
       now,
       id,
-    ]
+    ],
   );
 }
 
@@ -330,7 +360,7 @@ export function updateApplicationStatus(
   id: string,
   newStatusId: string,
   note?: string | null,
-  changedAtDate?: string
+  changedAtDate?: string,
 ): void {
   const db = getDatabase();
   const existing = getApplicationById(id);
@@ -348,19 +378,20 @@ export function updateApplicationStatus(
   });
 
   db.runSync(
-    'UPDATE applications SET status_id = ?, updated_at = ? WHERE id = ?',
-    [newStatusId, now, id]
+    "UPDATE applications SET status_id = ?, updated_at = ? WHERE id = ?",
+    [newStatusId, now, id],
   );
 }
 
 export function deleteApplication(id: string): void {
   const db = getDatabase();
-  db.runSync('DELETE FROM applications WHERE id = ?', [id]);
+  db.runSync("DELETE FROM applications WHERE id = ?", [id]);
 }
 
 export function getApplicationStats(): {
   total: number;
   active: number;
+  responded: number;
   interviewOrTest: number;
   responseRate: number;
   statusCounts: { status: StatusItem; count: number }[];
@@ -368,21 +399,23 @@ export function getApplicationStats(): {
 } {
   const db = getDatabase();
 
-  const totalRow = db.getFirstSync<{ total: number }>('SELECT COUNT(*) as total FROM applications');
+  const totalRow = db.getFirstSync<{ total: number }>(
+    "SELECT COUNT(*) as total FROM applications",
+  );
   const total = totalRow?.total ?? 0;
 
   const activeRow = db.getFirstSync<{ active: number }>(
     `SELECT COUNT(*) as active 
      FROM applications a 
      JOIN statuses s ON a.status_id = s.id 
-     WHERE s.group_name = 'ACTIVE'`
+     WHERE s.group_name = 'ACTIVE'`,
   );
   const active = activeRow?.active ?? 0;
 
   const interviewRow = db.getFirstSync<{ count: number }>(
     `SELECT COUNT(*) as count 
      FROM applications 
-     WHERE status_id IN ('INTERVIEW', 'TEST')`
+     WHERE status_id IN ('INTERVIEW', 'TEST')`,
   );
   const interviewOrTest = interviewRow?.count ?? 0;
 
@@ -390,12 +423,11 @@ export function getApplicationStats(): {
   const respondedRow = db.getFirstSync<{ responded: number }>(
     `SELECT COUNT(*) as responded 
      FROM applications 
-     WHERE status_id NOT IN ('WISHLIST', 'APPLIED')`
+     WHERE status_id NOT IN ('WISHLIST', 'APPLIED')`,
   );
   const responded = respondedRow?.responded ?? 0;
   const responseRate = total > 0 ? Math.round((responded / total) * 100) : 0;
 
-  // Status breakdown
   const statusRows = db.getAllSync<{
     status_id: string;
     label_id: string;
@@ -412,7 +444,7 @@ export function getApplicationStats(): {
      FROM statuses s
      LEFT JOIN applications a ON s.id = a.status_id
      GROUP BY s.id
-     ORDER BY s.sort_order ASC`
+     ORDER BY s.sort_order ASC`,
   );
 
   const statusCounts = statusRows.map((r) => ({
@@ -420,15 +452,14 @@ export function getApplicationStats(): {
       id: r.status_id,
       labelId: r.label_id,
       labelEn: r.label_en,
-      colorKey: (r.color_key || 'slate') as StatusColorKey,
-      group: (r.group_name || 'ACTIVE') as StatusGroup,
+      colorKey: (r.color_key || "slate") as StatusColorKey,
+      group: (r.group_name || "ACTIVE") as StatusGroup,
       sortOrder: r.sort_order,
       isDefault: r.is_default === 1,
     },
     count: r.count,
   }));
 
-  // Source breakdown
   const sourceRows = db.getAllSync<{
     source: string;
     total: number;
@@ -441,12 +472,13 @@ export function getApplicationStats(): {
      FROM applications a
      JOIN statuses s ON a.status_id = s.id
      GROUP BY a.source
-     ORDER BY total DESC`
+     ORDER BY total DESC`,
   );
 
   return {
     total,
     active,
+    responded,
     interviewOrTest,
     responseRate,
     statusCounts,
@@ -456,117 +488,118 @@ export function getApplicationStats(): {
 
 export function clearAllData(): void {
   const db = getDatabase();
-  db.runSync('DELETE FROM status_history');
-  db.runSync('DELETE FROM applications');
-  db.runSync('DELETE FROM statuses WHERE is_default = 0');
+  db.runSync("DELETE FROM status_history");
+  db.runSync("DELETE FROM applications");
+  db.runSync("DELETE FROM statuses WHERE is_default = 0");
 }
 
-/**
- * Seeds realistic sample data matching the jobmetry.app reference
- */
 export function seedSampleData(): void {
   const db = getDatabase();
-  const countRow = db.getFirstSync<{ count: number }>('SELECT COUNT(*) as count FROM applications');
+  const countRow = db.getFirstSync<{ count: number }>(
+    "SELECT COUNT(*) as count FROM applications",
+  );
   if ((countRow?.count ?? 0) > 0) {
     clearAllData();
   }
 
   const sampleApps = [
     {
-      companyName: 'Unilever',
-      position: 'Marketing Manager',
-      source: 'LINKEDIN',
-      statusId: 'SCREENING',
-      appliedDate: '2026-03-04',
-      location: 'Jakarta',
-      workType: 'HYBRID' as WorkType,
-      employmentType: 'FULL_TIME' as EmploymentType,
+      companyName: "Unilever",
+      position: "Marketing Manager",
+      source: "LINKEDIN",
+      statusId: "SCREENING",
+      appliedDate: "2026-03-04",
+      location: "Jakarta",
+      workType: "HYBRID" as WorkType,
+      employmentType: "FULL_TIME" as EmploymentType,
       salaryMin: 12000000,
       salaryMax: 15000000,
-      salaryCurrency: 'IDR',
-      salaryType: 'EXPECTED' as SalaryType,
-      salaryPeriod: 'MONTHLY' as SalaryPeriod,
-      notes: 'Tahap screening CV dan profile check oleh Talent Acquisition.',
+      salaryCurrency: "IDR",
+      salaryType: "EXPECTED" as SalaryType,
+      salaryPeriod: "MONTHLY" as SalaryPeriod,
+      notes: "Tahap screening CV dan profile check oleh Talent Acquisition.",
     },
     {
-      companyName: 'Accenture',
-      position: 'Account Executive',
-      source: 'GLINTS',
-      statusId: 'SCREENING',
-      appliedDate: '2026-03-02',
-      location: 'Jakarta',
-      workType: 'ONSITE' as WorkType,
-      employmentType: 'FULL_TIME' as EmploymentType,
+      companyName: "Accenture",
+      position: "Account Executive",
+      source: "GLINTS",
+      statusId: "SCREENING",
+      appliedDate: "2026-03-02",
+      location: "Jakarta",
+      workType: "ONSITE" as WorkType,
+      employmentType: "FULL_TIME" as EmploymentType,
       salaryMin: 10000000,
       salaryMax: 14000000,
-      salaryCurrency: 'IDR',
-      salaryType: 'POSTED' as SalaryType,
-      salaryPeriod: 'MONTHLY' as SalaryPeriod,
-      notes: 'Melamar via Glints, jadwal recruiter call minggu depan.',
+      salaryCurrency: "IDR",
+      salaryType: "POSTED" as SalaryType,
+      salaryPeriod: "MONTHLY" as SalaryPeriod,
+      notes: "Melamar via Glints, jadwal recruiter call minggu depan.",
     },
     {
-      companyName: 'Siloam Hospitals',
-      position: 'Registered Nurse',
-      source: 'JOBSTREET',
-      statusId: 'OFFERING',
-      appliedDate: '2026-02-18',
-      location: 'Bandung',
-      workType: 'ONSITE' as WorkType,
-      employmentType: 'FULL_TIME' as EmploymentType,
+      companyName: "Siloam Hospitals",
+      position: "Registered Nurse",
+      source: "JOBSTREET",
+      statusId: "OFFERING",
+      appliedDate: "2026-02-18",
+      location: "Bandung",
+      workType: "ONSITE" as WorkType,
+      employmentType: "FULL_TIME" as EmploymentType,
       salaryMin: 7000000,
       salaryMax: 9000000,
-      salaryCurrency: 'IDR',
-      salaryType: 'OFFERED' as SalaryType,
-      salaryPeriod: 'MONTHLY' as SalaryPeriod,
-      notes: 'Sudah offering letter, sedang review benefit asuransi dan penempatan.',
+      salaryCurrency: "IDR",
+      salaryType: "OFFERED" as SalaryType,
+      salaryPeriod: "MONTHLY" as SalaryPeriod,
+      notes:
+        "Sudah offering letter, sedang review benefit asuransi dan penempatan.",
     },
     {
-      companyName: 'Bank Mandiri',
-      position: 'Relationship Manager',
-      source: 'LINKEDIN',
-      statusId: 'APPLIED',
-      appliedDate: '2026-02-28',
-      location: 'Jakarta',
-      workType: 'ONSITE' as WorkType,
-      employmentType: 'FULL_TIME' as EmploymentType,
+      companyName: "Bank Mandiri",
+      position: "Relationship Manager",
+      source: "LINKEDIN",
+      statusId: "APPLIED",
+      appliedDate: "2026-02-28",
+      location: "Jakarta",
+      workType: "ONSITE" as WorkType,
+      employmentType: "FULL_TIME" as EmploymentType,
       salaryMin: 9000000,
       salaryMax: 12000000,
-      salaryCurrency: 'IDR',
-      salaryType: 'EXPECTED' as SalaryType,
-      salaryPeriod: 'MONTHLY' as SalaryPeriod,
-      notes: 'Submit berkas online, menunggu konfirmasi psikotes.',
+      salaryCurrency: "IDR",
+      salaryType: "EXPECTED" as SalaryType,
+      salaryPeriod: "MONTHLY" as SalaryPeriod,
+      notes: "Submit berkas online, menunggu konfirmasi psikotes.",
     },
     {
-      companyName: 'Ruangguru',
-      position: 'Content Specialist',
-      source: 'REFERRAL',
-      statusId: 'INTERVIEW',
-      appliedDate: '2026-02-12',
-      location: 'Surabaya',
-      workType: 'REMOTE' as WorkType,
-      employmentType: 'CONTRACT' as EmploymentType,
+      companyName: "Ruangguru",
+      position: "Content Specialist",
+      source: "REFERRAL",
+      statusId: "INTERVIEW",
+      appliedDate: "2026-02-12",
+      location: "Surabaya",
+      workType: "REMOTE" as WorkType,
+      employmentType: "CONTRACT" as EmploymentType,
       salaryMin: 8000000,
       salaryMax: 10000000,
-      salaryCurrency: 'IDR',
-      salaryType: 'EXPECTED' as SalaryType,
-      salaryPeriod: 'MONTHLY' as SalaryPeriod,
-      notes: 'Rekomendasi dari teman kampus, wawancara user via Google Meet.',
+      salaryCurrency: "IDR",
+      salaryType: "EXPECTED" as SalaryType,
+      salaryPeriod: "MONTHLY" as SalaryPeriod,
+      notes: "Rekomendasi dari teman kampus, wawancara user via Google Meet.",
     },
     {
-      companyName: 'IKEA Indonesia',
-      position: 'Sales Associate',
-      source: 'COMPANY_WEBSITE',
-      statusId: 'REJECTED',
-      appliedDate: '2026-01-30',
-      location: 'Tangerang',
-      workType: 'HYBRID' as WorkType,
-      employmentType: 'FULL_TIME' as EmploymentType,
+      companyName: "IKEA Indonesia",
+      position: "Sales Associate",
+      source: "COMPANY_WEBSITE",
+      statusId: "REJECTED",
+      appliedDate: "2026-01-30",
+      location: "Tangerang",
+      workType: "HYBRID" as WorkType,
+      employmentType: "FULL_TIME" as EmploymentType,
       salaryMin: 5000000,
       salaryMax: 6500000,
-      salaryCurrency: 'IDR',
-      salaryType: 'POSTED' as SalaryType,
-      salaryPeriod: 'MONTHLY' as SalaryPeriod,
-      notes: 'Dapat email pemberitahuan bahwa posisi telah terisi kandidat internal.',
+      salaryCurrency: "IDR",
+      salaryType: "POSTED" as SalaryType,
+      salaryPeriod: "MONTHLY" as SalaryPeriod,
+      notes:
+        "Dapat email pemberitahuan bahwa posisi telah terisi kandidat internal.",
     },
   ];
 

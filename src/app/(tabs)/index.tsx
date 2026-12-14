@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   FlatList,
   RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -27,10 +28,12 @@ import {
 import { getAllStatuses } from '../../db/statuses';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useAppStore } from '../../store/useAppStore';
+import { Radii } from '../../constants/theme';
 import { ApplicationCard } from '../../components/ApplicationCard';
 import { FilterBar } from '../../components/FilterBar';
 import { EmptyState } from '../../components/EmptyState';
 import { StatusPickerModal } from '../../components/StatusPickerModal';
+import { DotMatrixBackdrop } from '../../components/DotMatrixBackdrop';
 
 export default function ApplicationsScreen() {
   const { t } = useTranslation();
@@ -38,24 +41,24 @@ export default function ApplicationsScreen() {
   const dataVersion = useAppStore((state) => state.dataVersion);
   const triggerDataRefresh = useAppStore((state) => state.triggerDataRefresh);
 
-  // Filter & Search states
   const [search, setSearch] = useState<string>('');
+  const [searchFocused, setSearchFocused] = useState<boolean>(false);
   const [currentTab, setCurrentTab] = useState<ApplicationFilterTab>('ALL');
   const [selectedSource, setSelectedSource] = useState<string>('ALL');
   const [selectedStatusId, setSelectedStatusId] = useState<string>('ALL');
   const [selectedSort, setSelectedSort] = useState<ApplicationSortBy>('applied_desc');
 
-  // Data states
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [allStatuses, setAllStatuses] = useState<StatusItem[]>([]);
   const [counts, setCounts] = useState({ total: 0, active: 0, completed: 0 });
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-
-  // Status Picker modal state
   const [statusModalApp, setStatusModalApp] = useState<JobApplication | null>(null);
 
   const loadData = useCallback(() => {
     try {
+      setLoadError(false);
       const stats = getApplicationStats();
       const allAppList = getApplications({
         tab: currentTab,
@@ -75,12 +78,15 @@ export default function ApplicationsScreen() {
       });
     } catch (e) {
       console.warn('Error loading applications list:', e);
+      setLoadError(true);
+    } finally {
+      setIsLoading(false);
     }
   }, [currentTab, search, selectedSource, selectedStatusId, selectedSort]);
 
-  // Reload data on focus or dataVersion changes
   useFocusEffect(
     useCallback(() => {
+      void dataVersion;
       loadData();
     }, [loadData, dataVersion])
   );
@@ -98,7 +104,11 @@ export default function ApplicationsScreen() {
     setStatusModalApp(null);
   };
 
-  const isFiltered = search.trim().length > 0 || selectedSource !== 'ALL' || selectedStatusId !== 'ALL';
+  const isFiltered =
+    search.trim().length > 0 ||
+    selectedSource !== 'ALL' ||
+    selectedStatusId !== 'ALL' ||
+    currentTab !== 'ALL';
 
   const handleResetFilter = () => {
     setSearch('');
@@ -109,62 +119,51 @@ export default function ApplicationsScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      {/* Top Header */}
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <View>
-          <View style={styles.brandRow}>
-            <Text style={[styles.brandTitle, { color: colors.textPrimary }]}>
-              {t('common.appName')}
-            </Text>
-            <View style={[styles.accentDot, { backgroundColor: colors.accent }]} />
-          </View>
-          <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>
-            {t('home.summary', { total: counts.total, active: counts.active })}
-          </Text>
-        </View>
-
-        {/* Header CTA Button */}
-        <TouchableOpacity
-          style={[styles.headerAddBtn, { backgroundColor: colors.primaryButtonBg }]}
-          onPress={() => router.push('/application/new')}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="add" size={18} color={colors.primaryButtonText} />
-          <Text style={[styles.headerAddText, { color: colors.primaryButtonText }]}>
-            {t('common.addApplication')}
-          </Text>
-        </TouchableOpacity>
+      <DotMatrixBackdrop width={260} height={150} variant="top-right" />
+      <View style={styles.header}>
+        <Text style={[styles.brandTitle, { color: colors.textPrimary }]}>
+          {t('common.appName')}
+        </Text>
+        <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>
+          {t('home.summary', { total: counts.total, active: counts.active })}
+        </Text>
       </View>
 
-      {/* Search Bar */}
       <View style={styles.searchContainer}>
         <View
           style={[
             styles.searchBar,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.border,
+              borderColor: searchFocused ? colors.borderFocus : colors.borderStrong,
             },
           ]}
         >
-          <Ionicons name="search" size={18} color={colors.textMuted} />
+          <Ionicons name="search-outline" size={18} color={colors.textMuted} />
           <TextInput
             style={[styles.searchInput, { color: colors.textPrimary }]}
             placeholder={t('common.search')}
             placeholderTextColor={colors.textMuted}
             value={search}
             onChangeText={setSearch}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
             returnKeyType="search"
+            accessibilityLabel={t('common.search')}
           />
           {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch('')}>
-              <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+            <TouchableOpacity
+              onPress={() => setSearch('')}
+              style={styles.clearSearchBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.clearSearch')}
+            >
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
-      {/* Filter Bar (Tabs & Chips) */}
       <FilterBar
         currentTab={currentTab}
         onTabChange={setCurrentTab}
@@ -178,52 +177,68 @@ export default function ApplicationsScreen() {
         counts={counts}
       />
 
-      {/* Applications List */}
-      <FlatList
-        data={applications}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <ApplicationCard
-            application={item}
-            onPressStatus={(app) => setStatusModalApp(app)}
-          />
-        )}
-        contentContainerStyle={styles.listContent}
-        ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            tintColor={colors.accent}
-          />
-        }
-        ListEmptyComponent={
-          <EmptyState
-            isFiltered={isFiltered || counts.total > 0}
-            onResetFilter={handleResetFilter}
-          />
-        }
-      />
+      {isLoading ? (
+        <View style={styles.loadingState}>
+          <ActivityIndicator size="small" color={colors.accent} />
+          <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+            {t('common.loading')}
+          </Text>
+        </View>
+      ) : loadError ? (
+        <EmptyState variant="error" onAction={loadData} />
+      ) : (
+        <FlatList
+          data={applications}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <ApplicationCard
+              application={item}
+              onPressStatus={(app) => setStatusModalApp(app)}
+            />
+          )}
+          contentContainerStyle={styles.listContent}
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={colors.accent}
+            />
+          }
+          ListEmptyComponent={
+            <EmptyState
+              variant={isFiltered && counts.total > 0 ? 'filtered' : 'empty'}
+              onAction={
+                isFiltered && counts.total > 0
+                  ? handleResetFilter
+                  : () => router.push('/application/new')
+              }
+            />
+          }
+        />
+      )}
 
-      {/* Floating Action Button (FAB) */}
-      <TouchableOpacity
-        style={[
-          styles.fab,
-          {
-            backgroundColor: colors.primaryButtonBg,
-            shadowColor: isDark ? colors.accent : '#000000',
-          },
-        ]}
-        onPress={() => router.push('/application/new')}
-        activeOpacity={0.85}
-      >
-        <Ionicons name="add" size={24} color={colors.primaryButtonText} />
-        <Text style={[styles.fabText, { color: colors.primaryButtonText }]}>
-          {t('common.addApplication')}
-        </Text>
-      </TouchableOpacity>
+      {!loadError && (
+        <TouchableOpacity
+          style={[
+            styles.fab,
+            {
+              backgroundColor: colors.primaryButtonBg,
+              shadowColor: isDark ? '#000000' : '#0B0B0B',
+            },
+          ]}
+          onPress={() => router.push('/application/new')}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.addApplication')}
+        >
+          <Ionicons name="add" size={20} color={colors.primaryButtonText} />
+          <Text style={[styles.fabText, { color: colors.primaryButtonText }]}>
+            {t('common.addApplication')}
+          </Text>
+        </TouchableOpacity>
+      )}
 
-      {/* Quick Status Picker Modal */}
       {statusModalApp && (
         <StatusPickerModal
           visible={statusModalApp !== null}
@@ -243,84 +258,77 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
+    paddingTop: 14,
+    paddingBottom: 10,
+    gap: 2,
   },
   brandTitle: {
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: 28,
+    fontWeight: '600',
+    lineHeight: 32,
     letterSpacing: -0.5,
   },
-  accentDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
   headerSubtitle: {
-    fontSize: 12,
-    marginTop: 2,
-    fontWeight: '500',
-  },
-  headerAddBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-  headerAddText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '400',
   },
   searchContainer: {
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 6,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    height: 42,
-    borderRadius: 12,
+    paddingLeft: 16,
+    paddingRight: 6,
+    height: 48,
+    borderRadius: Radii.full,
     borderWidth: 1,
-    gap: 8,
+    gap: 10,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
-    padding: 0,
+    fontSize: 15,
+    paddingVertical: 0,
+  },
+  clearSearchBtn: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    padding: 24,
+  },
+  loadingText: {
+    fontSize: 14,
   },
   listContent: {
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 90, // extra padding for FAB & Bottom Tab
+    paddingTop: 12,
+    paddingBottom: 104,
   },
   fab: {
     position: 'absolute',
-    bottom: 24,
-    right: 20,
+    bottom: 20,
+    right: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 999, // Kapsul
-    elevation: 6,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
+    height: 48,
+    paddingHorizontal: 20,
+    borderRadius: Radii.full,
+    elevation: 4,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
     shadowRadius: 8,
   },
   fabText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

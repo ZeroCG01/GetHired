@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { JobApplication } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { useAppTheme } from '../hooks/useAppTheme';
+import { Radii } from '../constants/theme';
 import { formatDate, formatRelativeDate, formatSalaryRange } from '../utils/format';
 import { JOB_SOURCES } from '../constants/defaults';
 
@@ -16,7 +17,7 @@ interface ApplicationCardProps {
 }
 
 export function ApplicationCard({ application, onPressStatus }: ApplicationCardProps) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, isDark } = useAppTheme();
   const lang = (i18n.language === 'en' ? 'en' : 'id') as 'id' | 'en';
 
@@ -39,105 +40,85 @@ export function ApplicationCard({ application, onPressStatus }: ApplicationCardP
 
   const workTypeLabel = application.workType
     ? application.workType === 'ONSITE'
-      ? 'WFO'
+      ? t('form.onsite')
       : application.workType === 'HYBRID'
-      ? 'Hybrid'
-      : 'Remote'
+      ? t('form.hybrid')
+      : t('form.remote')
     : null;
+
+  const locationSummary = [application.location, workTypeLabel].filter(Boolean).join(' · ');
 
   return (
     <TouchableOpacity
       style={[
         styles.card,
         {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
+          backgroundColor: isDark ? colors.surface : colors.surfaceSecondary,
+          borderColor: colors.borderSubtle,
         },
       ]}
       onPress={() => router.push(`/application/${application.id}`)}
-      activeOpacity={0.75}
+      activeOpacity={0.78}
+      accessibilityRole="button"
+      accessibilityLabel={`${application.companyName}, ${application.position}`}
     >
-      {/* Top Row: Company Name & Status Badge */}
       <View style={styles.topRow}>
-        <Text
-          style={[styles.companyName, { color: colors.textPrimary }]}
-          numberOfLines={1}
-        >
-          {application.companyName}
-        </Text>
+        <View style={styles.titleBlock}>
+          <Text
+            style={[styles.companyName, { color: colors.textPrimary }]}
+            numberOfLines={1}
+          >
+            {application.companyName}
+          </Text>
+          <Text
+            style={[styles.position, { color: colors.textSecondary }]}
+            numberOfLines={1}
+          >
+            {application.position}
+          </Text>
+        </View>
 
         {application.status && (
           <StatusBadge
             status={application.status}
             showChevron
             size="sm"
+            accessibilityLabel={t('home.changeStatusA11y', { company: application.companyName })}
             onPress={() => onPressStatus(application)}
           />
         )}
       </View>
 
-      {/* Middle Row: Position */}
-      <Text
-        style={[styles.position, { color: colors.textSecondary }]}
-        numberOfLines={1}
-      >
-        {application.position}
-      </Text>
-
-      {/* Divider */}
       <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-      {/* Bottom Metadata */}
       <View style={styles.bottomRow}>
-        {/* Left: Source & Location/WorkType */}
         <View style={styles.leftMeta}>
-          <View style={styles.sourceTag}>
-            <Ionicons
-              name={(sourceDef?.iconName as any) || 'briefcase-outline'}
-              size={12}
-              color={colors.accent}
-            />
-            <Text
-              style={[styles.sourceText, { color: colors.textSecondary }]}
-              numberOfLines={1}
-            >
-              {sourceLabel}
-            </Text>
-          </View>
-
-          {(application.location || workTypeLabel) && (
-            <>
-              <Text style={[styles.dotSeparator, { color: colors.textMuted }]}>•</Text>
-              <Text
-                style={[styles.locationText, { color: colors.textMuted }]}
-                numberOfLines={1}
-              >
-                {[application.location, workTypeLabel].filter(Boolean).join(' • ')}
-              </Text>
-            </>
-          )}
-        </View>
-
-        {/* Right: Salary or Applied Date */}
-        <View style={styles.rightMeta}>
-          {salaryDisplay ? (
-            <Text style={[styles.salaryText, { color: colors.accent }]}>
-              {salaryDisplay}
-            </Text>
-          ) : (
-            <Text style={[styles.dateText, { color: colors.textMuted }]}>
-              {formatRelativeDate(application.appliedDate, lang)}
+          <Text style={[styles.sourceText, { color: colors.textSecondary }]} numberOfLines={1}>
+            {sourceLabel}
+          </Text>
+          {locationSummary.length > 0 && (
+            <Text style={[styles.metaText, { color: colors.textMuted }]} numberOfLines={1}>
+              · {locationSummary}
             </Text>
           )}
         </View>
+
+        <Text
+          style={[
+            styles.rightMeta,
+            { color: salaryDisplay ? colors.matrix : colors.textMuted },
+          ]}
+          numberOfLines={1}
+        >
+          {salaryDisplay || formatRelativeDate(application.appliedDate, lang)}
+        </Text>
       </View>
 
-      {/* If salary was shown, show applied date in compact sub-row */}
       {salaryDisplay && (
-        <View style={styles.dateSubRow}>
-          <Ionicons name="time-outline" size={11} color={colors.textMuted} />
-          <Text style={[styles.dateSubText, { color: colors.textMuted }]}>
-            {formatDate(application.appliedDate, lang)} ({formatRelativeDate(application.appliedDate, lang)})
+        <View style={styles.dateRow}>
+          <Ionicons name="calendar-outline" size={12} color={colors.textMuted} />
+          <Text style={[styles.dateText, { color: colors.textMuted }]}>
+            {formatDate(application.appliedDate, lang)} · {formatRelativeDate(application.appliedDate, lang)}
           </Text>
         </View>
       )}
@@ -147,83 +128,68 @@ export function ApplicationCard({ application, onPressStatus }: ApplicationCardP
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 14,
+    borderRadius: Radii.lg,
     borderWidth: 1,
-    padding: 14,
-    gap: 6,
+    padding: 16,
+    gap: 10,
   },
   topRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
+  },
+  titleBlock: {
+    flex: 1,
+    gap: 2,
   },
   companyName: {
     fontSize: 16,
-    fontWeight: '700',
-    flex: 1,
-    letterSpacing: -0.3,
+    fontWeight: '600',
+    lineHeight: 22,
+    letterSpacing: -0.2,
   },
   position: {
     fontSize: 14,
-    fontWeight: '500',
-    letterSpacing: -0.2,
+    fontWeight: '400',
+    lineHeight: 20,
   },
   divider: {
     height: 1,
-    marginVertical: 4,
-    opacity: 0.6,
   },
   bottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
   },
   leftMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     flex: 1,
   },
-  sourceTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
   sourceText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  dotSeparator: {
-    fontSize: 12,
-  },
-  locationText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '500',
+  },
+  metaText: {
+    fontSize: 13,
+    fontWeight: '400',
     flexShrink: 1,
   },
   rightMeta: {
-    alignItems: 'flex-end',
-  },
-  salaryText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
-  dateText: {
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  dateSubRow: {
+  dateRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
+    gap: 5,
   },
-  dateSubText: {
-    fontSize: 11,
-    fontWeight: '500',
+  dateText: {
+    fontSize: 12,
+    fontWeight: '400',
   },
 });
-

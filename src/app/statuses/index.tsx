@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,8 @@ import {
   Modal,
   TextInput,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -21,7 +23,7 @@ import {
   deleteCustomStatus,
 } from '../../db/statuses';
 import { StatusBadge } from '../../components/StatusBadge';
-import { StatusColorPresets } from '../../constants/theme';
+import { Radii, StatusColorPresets } from '../../constants/theme';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useAppStore } from '../../store/useAppStore';
 
@@ -38,16 +40,15 @@ const PRESET_COLORS: StatusColorKey[] = [
 ];
 
 export default function StatusesScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, isDark } = useAppTheme();
   const triggerDataRefresh = useAppStore((state) => state.triggerDataRefresh);
 
-  const [statuses, setStatuses] = useState<StatusItem[]>([]);
+  const [statuses, setStatuses] = useState<StatusItem[]>(() => getAllStatuses());
   const [modalVisible, setModalVisible] = useState<boolean>(false);
-
-  // Form states for new custom status
   const [nameId, setNameId] = useState<string>('');
   const [nameEn, setNameEn] = useState<string>('');
+  const [nameError, setNameError] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<StatusColorKey>('cyan');
   const [selectedGroup, setSelectedGroup] = useState<StatusGroup>('ACTIVE');
 
@@ -55,13 +56,9 @@ export default function StatusesScreen() {
     setStatuses(getAllStatuses());
   }, []);
 
-  useEffect(() => {
-    loadStatuses();
-  }, [loadStatuses]);
-
   const handleCreateStatus = () => {
     if (!nameId.trim()) {
-      Alert.alert(t('common.required'), 'Nama status wajib diisi');
+      setNameError(t('statuses.nameRequired'));
       return;
     }
 
@@ -78,6 +75,7 @@ export default function StatusesScreen() {
       setModalVisible(false);
       setNameId('');
       setNameEn('');
+      setNameError(null);
       setSelectedColor('cyan');
       setSelectedGroup('ACTIVE');
     } catch (e) {
@@ -87,10 +85,11 @@ export default function StatusesScreen() {
 
   const handleDelete = (status: StatusItem) => {
     if (status.isDefault) return;
+    const displayName = i18n.language === 'en' ? status.labelEn : status.labelId;
 
     Alert.alert(
-      'Hapus Status Kustom?',
-      `Apakah kamu yakin ingin menghapus status "${status.labelId}"?`,
+      t('statuses.deleteConfirmTitle'),
+      t('statuses.deleteConfirmDesc', { name: displayName }),
       [
         { text: t('common.cancel'), style: 'cancel' },
         {
@@ -101,7 +100,7 @@ export default function StatusesScreen() {
             if (!result.success) {
               if (result.errorReason === 'IN_USE') {
                 Alert.alert(
-                  'Tidak Dapat Dihapus',
+                  t('statuses.cannotDeleteTitle'),
                   t('statuses.cannotDeleteUsed', { count: result.usedCount || 0 })
                 );
               }
@@ -117,12 +116,17 @@ export default function StatusesScreen() {
 
   const activeStatuses = statuses.filter((s) => s.group === 'ACTIVE');
   const completedStatuses = statuses.filter((s) => s.group === 'COMPLETED');
+  const cardSurface = isDark ? colors.surface : colors.surfaceSecondary;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      {/* Top Header */}
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.headerBtn}>
+      <View style={[styles.header, { borderBottomColor: colors.borderSubtle }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.headerBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+        >
           <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
 
@@ -131,11 +135,15 @@ export default function StatusesScreen() {
         </Text>
 
         <TouchableOpacity
-          onPress={() => setModalVisible(true)}
+          onPress={() => {
+            setNameError(null);
+            setModalVisible(true);
+          }}
           style={[styles.addBtn, { backgroundColor: colors.primaryButtonBg }]}
           activeOpacity={0.8}
+          accessibilityRole="button"
         >
-          <Ionicons name="add" size={16} color={colors.primaryButtonText} />
+          <Ionicons name="add" size={18} color={colors.primaryButtonText} />
           <Text style={[styles.addBtnText, { color: colors.primaryButtonText }]}>
             {t('statuses.addCustom')}
           </Text>
@@ -143,12 +151,16 @@ export default function StatusesScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Active Stages Section */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
             {t('statuses.activeGroup')} ({activeStatuses.length})
           </Text>
-          <View style={[styles.listCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View
+            style={[
+              styles.listCard,
+              { backgroundColor: cardSurface, borderColor: colors.borderSubtle },
+            ]}
+          >
             {activeStatuses.map((st, index) => {
               const isLast = index === activeStatuses.length - 1;
               return (
@@ -164,17 +176,17 @@ export default function StatusesScreen() {
                   </View>
 
                   {st.isDefault ? (
-                    <View style={[styles.defaultTag, { backgroundColor: colors.surfaceHighlight }]}>
-                      <Text style={[styles.defaultTagText, { color: colors.textMuted }]}>
-                        {t('statuses.defaultBadge')}
-                      </Text>
-                    </View>
+                    <Text style={[styles.defaultLabel, { color: colors.textMuted }]}>
+                      {t('statuses.defaultBadge')}
+                    </Text>
                   ) : (
                     <TouchableOpacity
                       onPress={() => handleDelete(st)}
                       style={styles.deleteBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('common.delete')} ${st.labelId}`}
                     >
-                      <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                      <Ionicons name="trash-outline" size={20} color={colors.danger} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -183,12 +195,16 @@ export default function StatusesScreen() {
           </View>
         </View>
 
-        {/* Completed Stages Section */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
             {t('statuses.completedGroup')} ({completedStatuses.length})
           </Text>
-          <View style={[styles.listCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View
+            style={[
+              styles.listCard,
+              { backgroundColor: cardSurface, borderColor: colors.borderSubtle },
+            ]}
+          >
             {completedStatuses.map((st, index) => {
               const isLast = index === completedStatuses.length - 1;
               return (
@@ -204,17 +220,17 @@ export default function StatusesScreen() {
                   </View>
 
                   {st.isDefault ? (
-                    <View style={[styles.defaultTag, { backgroundColor: colors.surfaceHighlight }]}>
-                      <Text style={[styles.defaultTagText, { color: colors.textMuted }]}>
-                        {t('statuses.defaultBadge')}
-                      </Text>
-                    </View>
+                    <Text style={[styles.defaultLabel, { color: colors.textMuted }]}>
+                      {t('statuses.defaultBadge')}
+                    </Text>
                   ) : (
                     <TouchableOpacity
                       onPress={() => handleDelete(st)}
                       style={styles.deleteBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('common.delete')} ${st.labelId}`}
                     >
-                      <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                      <Ionicons name="trash-outline" size={20} color={colors.danger} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -224,7 +240,6 @@ export default function StatusesScreen() {
         </View>
       </ScrollView>
 
-      {/* Modal: Tambah Status Kustom Baru */}
       <Modal
         visible={modalVisible}
         transparent
@@ -232,163 +247,212 @@ export default function StatusesScreen() {
         onRequestClose={() => setModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
-                {t('statuses.addCustom')}
-              </Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <Ionicons name="close" size={22} color={colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView contentContainerStyle={styles.modalBody}>
-              {/* Nama ID */}
-              <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  {t('statuses.nameId')} <Text style={{ color: colors.danger }}>*</Text>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalKeyboard}
+          >
+            <View
+              style={[
+                styles.modalCard,
+                {
+                  backgroundColor: colors.surfaceElevated,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <View style={[styles.modalHeader, { borderBottomColor: colors.borderSubtle }]}>
+                <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
+                  {t('statuses.addCustom')}
                 </Text>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      color: colors.textPrimary,
-                    },
-                  ]}
-                  placeholder="misal: Medical Check Up (MCU)"
-                  placeholderTextColor={colors.textMuted}
-                  value={nameId}
-                  onChangeText={setNameId}
-                />
+                <TouchableOpacity
+                  onPress={() => setModalVisible(false)}
+                  style={styles.modalCloseBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.close')}
+                >
+                  <Ionicons name="close" size={22} color={colors.textSecondary} />
+                </TouchableOpacity>
               </View>
 
-              {/* Nama EN */}
-              <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  {t('statuses.nameEn')} ({t('common.optional')})
-                </Text>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      color: colors.textPrimary,
-                    },
-                  ]}
-                  placeholder="e.g. Medical Check Up"
-                  placeholderTextColor={colors.textMuted}
-                  value={nameEn}
-                  onChangeText={setNameEn}
-                />
-              </View>
-
-              {/* Kelompok Tahapan (Aktif / Selesai) */}
-              <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  {t('statuses.group')}
-                </Text>
-                <View style={styles.segmentedRow}>
-                  <TouchableOpacity
+              <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
+                <View style={styles.fieldGroup}>
+                  <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                    {t('statuses.nameId')} *
+                  </Text>
+                  <TextInput
                     style={[
-                      styles.segmentedBtn,
+                      styles.input,
                       {
-                        backgroundColor: selectedGroup === 'ACTIVE' ? colors.surfaceHighlight : colors.surface,
-                        borderColor: selectedGroup === 'ACTIVE' ? colors.accent : colors.border,
+                        backgroundColor: colors.surface,
+                        borderColor: nameError ? colors.danger : colors.borderStrong,
+                        color: colors.textPrimary,
                       },
                     ]}
-                    onPress={() => setSelectedGroup('ACTIVE')}
-                  >
-                    <Text
-                      style={[
-                        styles.segmentedText,
-                        { color: selectedGroup === 'ACTIVE' ? colors.accent : colors.textSecondary },
-                      ]}
-                    >
-                      {t('common.active')} (Dalam Proses)
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.segmentedBtn,
-                      {
-                        backgroundColor: selectedGroup === 'COMPLETED' ? colors.surfaceHighlight : colors.surface,
-                        borderColor: selectedGroup === 'COMPLETED' ? colors.accent : colors.border,
-                      },
-                    ]}
-                    onPress={() => setSelectedGroup('COMPLETED')}
-                  >
-                    <Text
-                      style={[
-                        styles.segmentedText,
-                        { color: selectedGroup === 'COMPLETED' ? colors.accent : colors.textSecondary },
-                      ]}
-                    >
-                      {t('common.completed')} (Hasil Akhir)
-                    </Text>
-                  </TouchableOpacity>
+                    placeholder={t('statuses.nameIdPlaceholder')}
+                    placeholderTextColor={colors.textMuted}
+                    value={nameId}
+                    onChangeText={(val) => {
+                      setNameId(val);
+                      if (nameError) setNameError(null);
+                    }}
+                    accessibilityLabel={t('statuses.nameId')}
+                  />
+                  {nameError && (
+                    <Text style={[styles.errorText, { color: colors.danger }]}>{nameError}</Text>
+                  )}
                 </View>
-              </View>
 
-              {/* Warna Preset */}
-              <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  {t('statuses.color')}
-                </Text>
-                <View style={styles.colorPaletteGrid}>
-                  {PRESET_COLORS.map((colorKey) => {
-                    const preset = StatusColorPresets[colorKey];
-                    const token = isDark ? preset.dark : preset.light;
-                    const isSelected = selectedColor === colorKey;
+                <View style={styles.fieldGroup}>
+                  <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                    {t('statuses.nameEn')} ({t('common.optional')})
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.borderStrong,
+                        color: colors.textPrimary,
+                      },
+                    ]}
+                    placeholder={t('statuses.nameEnPlaceholder')}
+                    placeholderTextColor={colors.textMuted}
+                    value={nameEn}
+                    onChangeText={setNameEn}
+                    accessibilityLabel={t('statuses.nameEn')}
+                  />
+                </View>
 
-                    return (
-                      <TouchableOpacity
-                        key={colorKey}
+                <View style={styles.fieldGroup}>
+                  <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                    {t('statuses.group')}
+                  </Text>
+                  <View style={styles.segmentedRow}>
+                    <TouchableOpacity
+                      style={[
+                        styles.segmentedBtn,
+                        {
+                          backgroundColor:
+                            selectedGroup === 'ACTIVE' ? colors.accentSoft : colors.surface,
+                          borderColor:
+                            selectedGroup === 'ACTIVE' ? colors.accent : colors.borderStrong,
+                        },
+                      ]}
+                      onPress={() => setSelectedGroup('ACTIVE')}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: selectedGroup === 'ACTIVE' }}
+                    >
+                      <Text
                         style={[
-                          styles.colorCircle,
+                          styles.segmentedText,
                           {
-                            backgroundColor: token.bg,
-                            borderColor: isSelected ? token.text : token.border,
-                            borderWidth: isSelected ? 2.5 : 1,
+                            color: selectedGroup === 'ACTIVE' ? colors.accent : colors.textPrimary,
+                            fontWeight: selectedGroup === 'ACTIVE' ? '600' : '400',
                           },
                         ]}
-                        onPress={() => setSelectedColor(colorKey)}
-                        activeOpacity={0.8}
                       >
-                        <View style={[styles.colorDot, { backgroundColor: token.text }]} />
-                        {isSelected && (
-                          <Ionicons name="checkmark" size={14} color={token.text} style={{ position: 'absolute' }} />
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
+                        {t('statuses.groupActive')}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.segmentedBtn,
+                        {
+                          backgroundColor:
+                            selectedGroup === 'COMPLETED' ? colors.accentSoft : colors.surface,
+                          borderColor:
+                            selectedGroup === 'COMPLETED' ? colors.accent : colors.borderStrong,
+                        },
+                      ]}
+                      onPress={() => setSelectedGroup('COMPLETED')}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: selectedGroup === 'COMPLETED' }}
+                    >
+                      <Text
+                        style={[
+                          styles.segmentedText,
+                          {
+                            color:
+                              selectedGroup === 'COMPLETED' ? colors.accent : colors.textPrimary,
+                            fontWeight: selectedGroup === 'COMPLETED' ? '600' : '400',
+                          },
+                        ]}
+                      >
+                        {t('statuses.groupCompleted')}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
+
+                <View style={styles.fieldGroup}>
+                  <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                    {t('statuses.color')}
+                  </Text>
+                  <View style={styles.colorPaletteGrid}>
+                    {PRESET_COLORS.map((colorKey) => {
+                      const preset = StatusColorPresets[colorKey];
+                      const token = isDark ? preset.dark : preset.light;
+                      const isSelected = selectedColor === colorKey;
+
+                      return (
+                        <TouchableOpacity
+                          key={colorKey}
+                          style={[
+                            styles.colorCircle,
+                            {
+                              backgroundColor: token.bg,
+                              borderColor: isSelected ? token.text : token.border,
+                              borderWidth: isSelected ? 2 : 1,
+                            },
+                          ]}
+                          onPress={() => setSelectedColor(colorKey)}
+                          activeOpacity={0.8}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: isSelected }}
+                          accessibilityLabel={preset.name}
+                        >
+                          {isSelected ? (
+                            <Ionicons name="checkmark" size={18} color={token.text} />
+                          ) : (
+                            <View style={[styles.colorDot, { backgroundColor: token.text }]} />
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              </ScrollView>
+
+              <View style={[styles.modalFooter, { borderTopColor: colors.borderSubtle }]}>
+                <TouchableOpacity
+                  style={[
+                    styles.modalCancelBtn,
+                    {
+                      backgroundColor: colors.secondaryButtonBg,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                  onPress={() => setModalVisible(false)}
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.modalCancelText, { color: colors.secondaryButtonText }]}>
+                    {t('common.cancel')}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.modalSubmitBtn, { backgroundColor: colors.primaryButtonBg }]}
+                  onPress={handleCreateStatus}
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.modalSubmitText, { color: colors.primaryButtonText }]}>
+                    {t('common.save')}
+                  </Text>
+                </TouchableOpacity>
               </View>
-            </ScrollView>
-
-            <View style={styles.modalFooter}>
-              <TouchableOpacity
-                style={[styles.modalCancelBtn, { borderColor: colors.border }]}
-                onPress={() => setModalVisible(false)}
-              >
-                <Text style={[styles.modalCancelText, { color: colors.textSecondary }]}>
-                  {t('common.cancel')}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.modalSubmitBtn, { backgroundColor: colors.primaryButtonBg }]}
-                onPress={handleCreateStatus}
-              >
-                <Text style={[styles.modalSubmitText, { color: colors.primaryButtonText }]}>
-                  {t('common.save')}
-                </Text>
-              </TouchableOpacity>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </View>
       </Modal>
     </SafeAreaView>
@@ -403,45 +467,48 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderBottomWidth: 1,
   },
   headerBtn: {
-    padding: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '600',
   },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: Radii.full,
   },
   addBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
   },
   content: {
-    padding: 16,
-    gap: 20,
-    paddingBottom: 40,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 48,
+    gap: 22,
   },
   section: {
     gap: 8,
   },
   sectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontSize: 13,
+    fontWeight: '500',
+    paddingHorizontal: 4,
   },
   listCard: {
-    borderRadius: 14,
+    borderRadius: Radii.lg,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -449,66 +516,81 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    minHeight: 54,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   statusLeft: {
     flex: 1,
   },
-  defaultTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  defaultTagText: {
-    fontSize: 11,
-    fontWeight: '600',
+  defaultLabel: {
+    fontSize: 12,
+    fontWeight: '500',
   },
   deleteBtn: {
-    padding: 6,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -10,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'flex-end',
+  },
+  modalKeyboard: {
+    width: '100%',
   },
   modalCard: {
     width: '100%',
-    borderRadius: 18,
+    borderTopLeftRadius: Radii.xl,
+    borderTopRightRadius: Radii.xl,
     borderWidth: 1,
-    maxHeight: '85%',
+    borderBottomWidth: 0,
+    maxHeight: '88%',
+    paddingBottom: Platform.OS === 'ios' ? 28 : 16,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 0.5,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
   },
   modalTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '600',
+  },
+  modalCloseBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -10,
   },
   modalBody: {
-    padding: 16,
-    gap: 14,
+    padding: 20,
+    gap: 16,
   },
   fieldGroup: {
     gap: 6,
   },
   fieldLabel: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '500',
   },
   input: {
-    borderRadius: 10,
+    height: 48,
+    borderRadius: Radii.full,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    fontSize: 15,
+  },
+  errorText: {
     fontSize: 13,
+    fontWeight: '500',
   },
   segmentedRow: {
     flexDirection: 'row',
@@ -516,15 +598,16 @@ const styles = StyleSheet.create({
   },
   segmentedBtn: {
     flex: 1,
-    paddingVertical: 8,
+    minHeight: 44,
+    paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: Radii.full,
     borderWidth: 1,
   },
   segmentedText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 13,
+    textAlign: 'center',
   },
   colorPaletteGrid: {
     flexDirection: 'row',
@@ -533,9 +616,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   colorCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -547,31 +630,31 @@ const styles = StyleSheet.create({
   modalFooter: {
     flexDirection: 'row',
     gap: 10,
-    padding: 16,
-    borderTopWidth: 0.5,
-    borderTopColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    borderTopWidth: 1,
   },
   modalCancelBtn: {
     flex: 1,
-    paddingVertical: 11,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: Radii.full,
     borderWidth: 1,
   },
   modalCancelText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '500',
   },
   modalSubmitBtn: {
     flex: 1.5,
-    paddingVertical: 11,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: Radii.full,
   },
   modalSubmitText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

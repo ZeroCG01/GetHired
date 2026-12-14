@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -23,8 +23,10 @@ import {
 import { getStatusHistoryByApplicationId } from '../../../db/statuses';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useAppStore } from '../../../store/useAppStore';
+import { Radii } from '../../../constants/theme';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { StatusPickerModal } from '../../../components/StatusPickerModal';
+import { EmptyState } from '../../../components/EmptyState';
 import { formatDate, formatRelativeDate, formatSalaryRange } from '../../../utils/format';
 import { JOB_SOURCES } from '../../../constants/defaults';
 
@@ -40,23 +42,35 @@ export default function ApplicationDetailScreen() {
   const [application, setApplication] = useState<JobApplication | null>(null);
   const [history, setHistory] = useState<StatusHistoryItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<boolean>(false);
   const [showStatusModal, setShowStatusModal] = useState<boolean>(false);
 
   const loadDetail = useCallback(() => {
-    if (!id) return;
-    const data = getApplicationById(id);
-    if (!data) {
-      router.back();
+    if (!id) {
+      setLoadError(true);
+      setLoading(false);
       return;
     }
-    const historyList = getStatusHistoryByApplicationId(id);
-    setApplication(data);
-    setHistory(historyList);
-    setLoading(false);
+    try {
+      setLoadError(false);
+      const data = getApplicationById(id);
+      if (!data) {
+        router.back();
+        return;
+      }
+      setApplication(data);
+      setHistory(getStatusHistoryByApplicationId(id));
+    } catch (e) {
+      console.warn('Error loading detail:', e);
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
 
   useFocusEffect(
     useCallback(() => {
+      void dataVersion;
       loadDetail();
     }, [loadDetail, dataVersion])
   );
@@ -95,18 +109,33 @@ export default function ApplicationDetailScreen() {
       const canOpen = await Linking.canOpenURL(formattedUrl);
       if (canOpen) {
         await Linking.openURL(formattedUrl);
+      } else {
+        Alert.alert(t('detail.openLink'), t('detail.openLinkError'));
       }
-    } catch (e) {
-      console.warn('Cannot open url:', e);
+    } catch {
+      Alert.alert(t('detail.openLink'), t('detail.openLinkError'));
     }
   };
 
-  if (loading || !application) {
+  const cardSurface = isDark ? colors.surface : colors.surfaceSecondary;
+
+  if (loading) {
     return (
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' }]}
-      >
-        <ActivityIndicator size="large" color={colors.accent} />
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={styles.centered}>
+          <ActivityIndicator size="small" color={colors.accent} />
+          <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+            {t('common.loadingDetail')}
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (loadError || !application) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <EmptyState variant="error" onAction={loadDetail} />
       </SafeAreaView>
     );
   }
@@ -128,11 +157,36 @@ export default function ApplicationDetailScreen() {
     false
   );
 
+  const workSetup = [
+    application.workType === 'ONSITE'
+      ? t('form.onsite')
+      : application.workType === 'HYBRID'
+      ? t('form.hybrid')
+      : application.workType === 'REMOTE'
+      ? t('form.remote')
+      : null,
+    application.employmentType === 'FULL_TIME'
+      ? t('form.fullTime')
+      : application.employmentType === 'CONTRACT'
+      ? t('form.contract')
+      : application.employmentType === 'INTERNSHIP'
+      ? t('form.internship')
+      : application.employmentType === 'FREELANCE'
+      ? t('form.freelance')
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      {/* Top Header */}
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.headerBtn}>
+      <View style={[styles.header, { borderBottomColor: colors.borderSubtle }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.headerBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+        >
           <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
 
@@ -144,20 +198,26 @@ export default function ApplicationDetailScreen() {
           <TouchableOpacity
             onPress={() => router.push(`/application/${application.id}/edit`)}
             style={styles.headerBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.edit')}
           >
             <Ionicons name="pencil-outline" size={20} color={colors.textPrimary} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={handleDelete} style={styles.headerBtn}>
+          <TouchableOpacity
+            onPress={handleDelete}
+            style={styles.headerBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.delete')}
+          >
             <Ionicons name="trash-outline" size={20} color={colors.danger} />
           </TouchableOpacity>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Hero Card: Company, Position, Status */}
-        <View style={[styles.heroCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={styles.heroBlock}>
           <View style={styles.heroTopRow}>
-            <View style={{ flex: 1 }}>
+            <View style={styles.heroTitles}>
               <Text style={[styles.companyTitle, { color: colors.textPrimary }]}>
                 {application.companyName}
               </Text>
@@ -171,55 +231,40 @@ export default function ApplicationDetailScreen() {
                 status={application.status}
                 showChevron
                 size="md"
+                accessibilityLabel={t('home.changeStatusA11y', {
+                  company: application.companyName,
+                })}
                 onPress={() => setShowStatusModal(true)}
               />
             )}
           </View>
 
-          <View style={[styles.heroDivider, { backgroundColor: colors.border }]} />
-
-          <View style={styles.heroBottomRow}>
-            <View style={styles.metaItem}>
-              <Ionicons name="calendar-outline" size={14} color={colors.textMuted} />
-              <Text style={[styles.metaText, { color: colors.textMuted }]}>
-                {t('detail.appliedOn', { date: formatDate(application.appliedDate, lang) })} (
-                {formatRelativeDate(application.appliedDate, lang)})
-              </Text>
-            </View>
-          </View>
+          <Text style={[styles.appliedMeta, { color: colors.textMuted }]}>
+            {t('detail.appliedOn', { date: formatDate(application.appliedDate, lang) })} ·{' '}
+            {formatRelativeDate(application.appliedDate, lang)}
+          </Text>
         </View>
 
-        {/* Details Card */}
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.cardSectionTitle, { color: colors.textPrimary }]}>
-            {t('detail.overview')}
-          </Text>
-
-          {/* Source */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: cardSurface, borderColor: colors.borderSubtle },
+          ]}
+        >
           <View style={styles.infoRow}>
             <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>
               {t('form.source')}
             </Text>
-            <View style={styles.infoValueRow}>
-              <Ionicons
-                name={(sourceDef?.iconName as any) || 'briefcase-outline'}
-                size={14}
-                color={colors.accent}
-              />
-              <Text style={[styles.infoValue, { color: colors.textPrimary }]}>
-                {sourceLabel}
-              </Text>
-            </View>
+            <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{sourceLabel}</Text>
           </View>
 
-          {/* Salary Info */}
           {salaryDisplay && (
-            <View style={styles.infoRow}>
+            <View style={[styles.infoRow, { borderTopColor: colors.border, borderTopWidth: 1 }]}>
               <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>
                 {t('detail.salaryRange')}
               </Text>
-              <View>
-                <Text style={[styles.infoValue, { color: colors.accent, fontWeight: '700' }]}>
+              <View style={styles.valueStack}>
+                <Text style={[styles.infoValue, { color: colors.matrix, fontWeight: '600' }]}>
                   {salaryDisplay}
                 </Text>
                 {application.salaryType && (
@@ -229,45 +274,27 @@ export default function ApplicationDetailScreen() {
                       : application.salaryType === 'EXPECTED'
                       ? t('form.salaryTypeExpected')
                       : t('form.salaryTypeOffered')}{' '}
-                    • {application.salaryPeriod === 'YEARLY' ? t('form.yearly') : t('form.monthly')}
+                    ·{' '}
+                    {application.salaryPeriod === 'YEARLY'
+                      ? t('form.yearly')
+                      : t('form.monthly')}
                   </Text>
                 )}
               </View>
             </View>
           )}
 
-          {/* Work Type & Contract */}
-          {(application.workType || application.employmentType) && (
-            <View style={styles.infoRow}>
+          {workSetup.length > 0 && (
+            <View style={[styles.infoRow, { borderTopColor: colors.border, borderTopWidth: 1 }]}>
               <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>
                 {t('form.workType')}
               </Text>
-              <Text style={[styles.infoValue, { color: colors.textPrimary }]}>
-                {[
-                  application.workType === 'ONSITE'
-                    ? t('form.onsite')
-                    : application.workType === 'HYBRID'
-                    ? t('form.hybrid')
-                    : application.workType === 'REMOTE'
-                    ? t('form.remote')
-                    : null,
-                  application.employmentType === 'FULL_TIME'
-                    ? t('form.fullTime')
-                    : application.employmentType === 'CONTRACT'
-                    ? t('form.contract')
-                    : application.employmentType === 'INTERNSHIP'
-                    ? t('form.internship')
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(' • ')}
-              </Text>
+              <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{workSetup}</Text>
             </View>
           )}
 
-          {/* Location */}
           {application.location && (
-            <View style={styles.infoRow}>
+            <View style={[styles.infoRow, { borderTopColor: colors.border, borderTopWidth: 1 }]}>
               <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>
                 {t('form.location')}
               </Text>
@@ -277,13 +304,12 @@ export default function ApplicationDetailScreen() {
             </View>
           )}
 
-          {/* Recruiter Contact */}
           {(application.contactName || application.contactInfo) && (
-            <View style={styles.infoRow}>
+            <View style={[styles.infoRow, { borderTopColor: colors.border, borderTopWidth: 1 }]}>
               <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>
-                Recruiter
+                {t('detail.recruiter')}
               </Text>
-              <View>
+              <View style={styles.valueStack}>
                 {application.contactName && (
                   <Text style={[styles.infoValue, { color: colors.textPrimary }]}>
                     {application.contactName}
@@ -298,81 +324,80 @@ export default function ApplicationDetailScreen() {
             </View>
           )}
 
-          {/* Follow-up Reminder */}
           {application.followUpDate && (
-            <View style={styles.infoRow}>
+            <View style={[styles.infoRow, { borderTopColor: colors.border, borderTopWidth: 1 }]}>
               <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>
                 {t('form.followUpDate')}
               </Text>
-              <View style={styles.infoValueRow}>
-                <Ionicons name="notifications-outline" size={14} color="#FBBF24" />
-                <Text style={[styles.infoValue, { color: '#FBBF24' }]}>
-                  {formatDate(application.followUpDate, lang)}
-                </Text>
-              </View>
-            </View>
-          )}
-
-          {/* Job URL Button */}
-          {application.jobUrl && (
-            <TouchableOpacity
-              style={[styles.linkBtn, { backgroundColor: colors.accentSoft, borderColor: colors.accent }]}
-              onPress={() => handleOpenJobUrl(application.jobUrl)}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="open-outline" size={16} color={colors.accent} />
-              <Text style={[styles.linkBtnText, { color: colors.accent }]}>
-                {t('detail.openLink')}
+              <Text style={[styles.infoValue, { color: colors.warning, fontWeight: '600' }]}>
+                {formatDate(application.followUpDate, lang)}
               </Text>
-            </TouchableOpacity>
-          )}
-
-          {/* Notes */}
-          {application.notes && (
-            <View style={styles.notesContainer}>
-              <Text style={[styles.infoLabel, { color: colors.textSecondary, marginBottom: 4 }]}>
-                {t('form.notes')}
-              </Text>
-              <View style={[styles.notesBox, { backgroundColor: colors.surfaceElevated }]}>
-                <Text style={[styles.notesText, { color: colors.textPrimary }]}>
-                  {application.notes}
-                </Text>
-              </View>
             </View>
           )}
         </View>
 
-        {/* Timeline Riwayat Status */}
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {application.jobUrl && (
+          <TouchableOpacity
+            style={[
+              styles.linkBtn,
+              {
+                backgroundColor: colors.secondaryButtonBg,
+                borderColor: colors.borderStrong,
+              },
+            ]}
+            onPress={() => handleOpenJobUrl(application.jobUrl)}
+            activeOpacity={0.75}
+            accessibilityRole="link"
+          >
+            <Ionicons name="open-outline" size={16} color={colors.accent} />
+            <Text style={[styles.linkBtnText, { color: colors.accent }]}>
+              {t('detail.openLink')}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {application.notes && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+              {t('form.notes')}
+            </Text>
+            <Text style={[styles.notesText, { color: colors.textSecondary }]}>
+              {application.notes}
+            </Text>
+          </View>
+        )}
+
+        <View style={[styles.sectionDivider, { backgroundColor: colors.border }]} />
+
+        <View style={styles.section}>
           <View style={styles.timelineHeader}>
-            <Text style={[styles.cardSectionTitle, { color: colors.textPrimary }]}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
               {t('detail.timeline')}
             </Text>
             <TouchableOpacity
-              style={[styles.smallUpdateBtn, { backgroundColor: colors.surfaceHighlight }]}
+              style={[styles.updateBtn, { backgroundColor: colors.primaryButtonBg }]}
               onPress={() => setShowStatusModal(true)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
             >
-              <Ionicons name="add" size={14} color={colors.accent} />
-              <Text style={[styles.smallUpdateText, { color: colors.accent }]}>
+              <Text style={[styles.updateBtnText, { color: colors.primaryButtonText }]}>
                 {t('detail.addStatusUpdate')}
               </Text>
             </TouchableOpacity>
           </View>
 
-          <View style={styles.timelineContainer}>
+          <View style={styles.timelineList}>
             {history.map((item, index) => {
               const isFirst = index === 0;
               const isLast = index === history.length - 1;
               return (
                 <View key={item.id} style={styles.timelineRow}>
-                  {/* Left Column: Timeline Line & Node */}
                   <View style={styles.timelineIndicator}>
                     <View
                       style={[
                         styles.timelineDot,
                         {
-                          backgroundColor: isFirst ? colors.accent : colors.textMuted,
-                          borderColor: colors.surface,
+                          backgroundColor: isFirst ? colors.accent : colors.borderStrong,
                         },
                       ]}
                     />
@@ -381,7 +406,6 @@ export default function ApplicationDetailScreen() {
                     )}
                   </View>
 
-                  {/* Right Column: Status Details */}
                   <View style={styles.timelineBody}>
                     <View style={styles.timelineTop}>
                       {item.toStatus && <StatusBadge status={item.toStatus} size="sm" />}
@@ -392,7 +416,7 @@ export default function ApplicationDetailScreen() {
 
                     {item.note && (
                       <Text style={[styles.timelineNote, { color: colors.textSecondary }]}>
-                        "{item.note}"
+                        {item.note}
                       </Text>
                     )}
                   </View>
@@ -403,7 +427,6 @@ export default function ApplicationDetailScreen() {
         </View>
       </ScrollView>
 
-      {/* Status Picker Modal */}
       <StatusPickerModal
         visible={showStatusModal}
         currentStatusId={application.statusId}
@@ -419,36 +442,45 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  loadingText: {
+    fontSize: 14,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     borderBottomWidth: 1,
   },
   headerBtn: {
-    padding: 6,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '600',
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
   },
   content: {
-    padding: 16,
-    gap: 16,
-    paddingBottom: 40,
+    paddingHorizontal: 16,
+    paddingTop: 20,
+    paddingBottom: 48,
+    gap: 20,
   },
-  heroCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 18,
-    gap: 12,
+  heroBlock: {
+    gap: 8,
   },
   heroTopRow: {
     flexDirection: 'row',
@@ -456,124 +488,106 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  heroTitles: {
+    flex: 1,
+    gap: 4,
+  },
   companyTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 24,
+    fontWeight: '600',
+    lineHeight: 28,
     letterSpacing: -0.4,
   },
   positionTitle: {
-    fontSize: 15,
-    fontWeight: '500',
-    marginTop: 2,
+    fontSize: 16,
+    lineHeight: 22,
   },
-  heroDivider: {
-    height: 1,
-    opacity: 0.6,
-  },
-  heroBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  metaText: {
-    fontSize: 12,
-    fontWeight: '500',
+  appliedMeta: {
+    fontSize: 13,
   },
   card: {
-    borderRadius: 16,
+    borderRadius: Radii.lg,
     borderWidth: 1,
-    padding: 18,
-    gap: 14,
-  },
-  cardSectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    paddingHorizontal: 16,
   },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     gap: 16,
-    paddingVertical: 4,
+    paddingVertical: 14,
   },
   infoLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-    width: 100,
+    fontSize: 14,
+    width: 104,
   },
-  infoValueRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  valueStack: {
     flex: 1,
-    justifyContent: 'flex-end',
+    alignItems: 'flex-end',
+    gap: 2,
   },
   infoValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    textAlign: 'right',
-    flex: 1,
-  },
-  infoSubValue: {
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '500',
     textAlign: 'right',
-    marginTop: 2,
+    flex: 1,
+    fontVariant: ['tabular-nums'],
+  },
+  infoSubValue: {
+    fontSize: 12,
+    textAlign: 'right',
   },
   linkBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 10,
-    borderRadius: 10,
+    height: 48,
+    borderRadius: Radii.full,
     borderWidth: 1,
-    marginTop: 4,
   },
   linkBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '500',
   },
-  notesContainer: {
-    marginTop: 4,
+  section: {
+    gap: 12,
   },
-  notesBox: {
-    padding: 12,
-    borderRadius: 10,
-    marginTop: 4,
+  sectionDivider: {
+    height: 1,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    letterSpacing: -0.2,
   },
   notesText: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 24,
   },
   timelineHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
   },
-  smallUpdateBtn: {
-    flexDirection: 'row',
+  updateBtn: {
+    minHeight: 40,
+    paddingHorizontal: 16,
+    borderRadius: Radii.full,
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
+    justifyContent: 'center',
   },
-  smallUpdateText: {
-    fontSize: 11,
-    fontWeight: '700',
+  updateBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
-  timelineContainer: {
-    marginTop: 8,
+  timelineList: {
+    paddingTop: 4,
   },
   timelineRow: {
     flexDirection: 'row',
-    minHeight: 52,
+    minHeight: 54,
   },
   timelineIndicator: {
     width: 20,
@@ -583,34 +597,31 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    borderWidth: 1.5,
-    marginTop: 5,
-    zIndex: 1,
+    marginTop: 7,
   },
   timelineLine: {
     width: 2,
     flex: 1,
-    marginTop: -2,
-    marginBottom: -2,
+    marginTop: 4,
   },
   timelineBody: {
     flex: 1,
     paddingLeft: 10,
-    paddingBottom: 16,
-    gap: 4,
+    paddingBottom: 18,
+    gap: 6,
   },
   timelineTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   timelineDate: {
-    fontSize: 11,
-    fontWeight: '500',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
   timelineNote: {
-    fontSize: 12,
-    fontStyle: 'italic',
-    lineHeight: 16,
+    fontSize: 14,
+    lineHeight: 20,
   },
 });

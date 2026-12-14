@@ -1,5 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Alert,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +15,18 @@ import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useAppStore } from '../../../store/useAppStore';
 import { getApplicationById, updateApplication } from '../../../db/applications';
 import { ApplicationForm } from '../../../components/ApplicationForm';
+import { EmptyState } from '../../../components/EmptyState';
 import { JobApplication } from '../../../types';
+
+function readApplication(id?: string): { data: JobApplication | null; error: boolean } {
+  if (!id) return { data: null, error: true };
+  try {
+    const data = getApplicationById(id);
+    return { data, error: !data };
+  } catch {
+    return { data: null, error: true };
+  }
+}
 
 export default function EditApplicationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -17,18 +34,17 @@ export default function EditApplicationScreen() {
   const { colors } = useAppTheme();
   const triggerDataRefresh = useAppStore((state) => state.triggerDataRefresh);
 
-  const [application, setApplication] = useState<JobApplication | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [state, setState] = useState<{ data: JobApplication | null; error: boolean }>(() =>
+    readApplication(id)
+  );
 
-  useEffect(() => {
-    if (id) {
-      const data = getApplicationById(id);
-      setApplication(data);
-      setLoading(false);
-    }
-  }, [id]);
+  const reloadItem = () => {
+    setState(readApplication(id));
+  };
 
-  const handleUpdate = (data: Omit<JobApplication, 'id' | 'createdAt' | 'updatedAt' | 'status'>) => {
+  const handleUpdate = (
+    data: Omit<JobApplication, 'id' | 'createdAt' | 'updatedAt' | 'status'>
+  ) => {
     if (!id) return;
     try {
       updateApplication(id, data);
@@ -36,37 +52,37 @@ export default function EditApplicationScreen() {
       router.back();
     } catch (e) {
       console.warn('Failed to update application:', e);
+      Alert.alert(t('common.loadErrorTitle'), t('form.saveError'));
     }
   };
 
-  if (loading || !application) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={colors.accent} />
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      {/* Header */}
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+      <View style={[styles.header, { borderBottomColor: colors.borderSubtle }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.closeBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.close')}
+        >
           <Ionicons name="close" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
           {t('form.editTitle')}
         </Text>
-        <View style={{ width: 32 }} />
+        <View style={styles.headerSpacer} />
       </View>
 
-      {/* Form */}
-      <ApplicationForm
-        initialData={application}
-        onSubmit={handleUpdate}
-        onCancel={() => router.back()}
-        isEdit
-      />
+      {state.error || !state.data ? (
+        <EmptyState variant="error" onAction={reloadItem} />
+      ) : (
+        <ApplicationForm
+          initialData={state.data}
+          onSubmit={handleUpdate}
+          onCancel={() => router.back()}
+          isEdit
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -79,15 +95,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderBottomWidth: 1,
   },
   closeBtn: {
-    padding: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '600',
+  },
+  headerSpacer: {
+    width: 44,
+  },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 10,
+  },
+  loadingText: {
+    fontSize: 14,
   },
 });

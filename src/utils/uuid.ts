@@ -1,7 +1,4 @@
-/**
- * RFC4122 version 4 compliant UUID generator
- * Zero-dependency, synchronous, safe for React Native offline storage.
- */
+// Generates an RFC4122 v4 UUID synchronously without native crypto modules.
 export function generateUUID(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
     const r = (Math.random() * 16) | 0;

@@ -3,18 +3,12 @@ import * as Sharing from 'expo-sharing';
 import { getApplications } from '../db/applications';
 import { getAllStatuses } from '../db/statuses';
 
-/**
- * Escapes a cell value for standard CSV format
- */
 function escapeCsv(value: any): string {
   if (value === null || value === undefined) return '""';
   const str = String(value).replace(/"/g, '""');
   return `"${str}"`;
 }
 
-/**
- * Exports all applications to an Excel-compatible CSV file and opens the native Share sheet
- */
 export async function exportApplicationsToCsv(): Promise<{ success: boolean; error?: string }> {
   try {
     const applications = getApplications();
@@ -70,7 +64,8 @@ export async function exportApplicationsToCsv(): Promise<{ success: boolean; err
       ].join(',');
     });
 
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n'); // \uFEFF is UTF-8 BOM for Excel
+    // Prepend UTF-8 BOM so Excel detects UTF-8 encoding automatically.
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
 
     const fileName = `GetHired_Applications_${new Date().toISOString().split('T')[0]}.csv`;
     const filePath = `${FileSystem.documentDirectory}${fileName}`;

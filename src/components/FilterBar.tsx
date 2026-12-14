@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ApplicationFilterTab, ApplicationSortBy, StatusItem } from '../types';
 import { useAppTheme } from '../hooks/useAppTheme';
+import { Radii } from '../constants/theme';
 import { JOB_SOURCES } from '../constants/defaults';
 
 interface FilterBarProps {
@@ -45,19 +46,17 @@ export function FilterBar({
   counts,
 }: FilterBarProps) {
   const { t, i18n } = useTranslation();
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const lang = (i18n.language === 'en' ? 'en' : 'id') as 'id' | 'en';
 
   const [activeModal, setActiveModal] = useState<'source' | 'status' | 'sort' | null>(null);
 
-  // Tabs definitions
   const tabs: { key: ApplicationFilterTab; label: string; count: number }[] = [
     { key: 'ALL', label: t('common.all'), count: counts.total },
     { key: 'ACTIVE', label: t('common.active'), count: counts.active },
     { key: 'COMPLETED', label: t('common.completed'), count: counts.completed },
   ];
 
-  // Source label
   const selectedSourceObj = JOB_SOURCES.find((s) => s.key === selectedSource);
   const sourceLabel =
     selectedSource === 'ALL'
@@ -68,7 +67,6 @@ export function FilterBar({
         : selectedSourceObj.labelId
       : selectedSource;
 
-  // Status label
   const selectedStatusObj = allStatuses.find((s) => s.id === selectedStatusId);
   const statusLabel =
     selectedStatusId === 'ALL'
@@ -79,7 +77,6 @@ export function FilterBar({
         : selectedStatusObj.labelId
       : selectedStatusId;
 
-  // Sort label
   const sortOptions: { key: ApplicationSortBy; label: string }[] = [
     { key: 'applied_desc', label: t('home.sortNewest') },
     { key: 'applied_asc', label: t('home.sortOldest') },
@@ -89,10 +86,21 @@ export function FilterBar({
   ];
   const sortLabel = sortOptions.find((s) => s.key === selectedSort)?.label || t('home.sortBy');
 
+  const isSourceActive = selectedSource !== 'ALL';
+  const isStatusActive = selectedStatusId !== 'ALL';
+
   return (
     <View style={styles.container}>
-      {/* Segmented Tabs (Semua | Aktif | Selesai) */}
-      <View style={[styles.tabContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View
+        style={[
+          styles.tabTrack,
+          {
+            backgroundColor: isDark ? colors.surface : colors.surfaceSecondary,
+            borderColor: colors.borderSubtle,
+          },
+        ]}
+        accessibilityRole="tablist"
+      >
         {tabs.map((tab) => {
           const isActive = currentTab === tab.key;
           return (
@@ -101,139 +109,125 @@ export function FilterBar({
               style={[
                 styles.tabItem,
                 isActive && {
-                  backgroundColor: colors.surfaceElevated,
+                  backgroundColor: isDark ? colors.surfaceSecondary : colors.surface,
                   borderColor: colors.border,
                 },
               ]}
               onPress={() => onTabChange(tab.key)}
               activeOpacity={0.8}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isActive }}
+              accessibilityLabel={`${tab.label} ${tab.count}`}
             >
               <Text
                 style={[
                   styles.tabLabel,
                   {
                     color: isActive ? colors.textPrimary : colors.textSecondary,
-                    fontWeight: isActive ? '700' : '500',
+                    fontWeight: isActive ? '600' : '400',
                   },
                 ]}
               >
                 {tab.label}
               </Text>
-              <View
+              <Text
                 style={[
-                  styles.countBadge,
+                  styles.countText,
                   {
-                    backgroundColor: isActive ? colors.accentSoft : 'transparent',
+                    color: isActive ? colors.accent : colors.textMuted,
                   },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.countText,
-                    {
-                      color: isActive ? colors.accent : colors.textMuted,
-                    },
-                  ]}
-                >
-                  {tab.count}
-                </Text>
-              </View>
+                {tab.count}
+              </Text>
             </TouchableOpacity>
           );
         })}
       </View>
 
-      {/* Horizontal Filter Chips */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chipRow}
       >
-        {/* Source Filter Chip */}
         <TouchableOpacity
           style={[
             styles.chip,
             {
-              backgroundColor: selectedSource !== 'ALL' ? colors.accentSoft : colors.surface,
-              borderColor: selectedSource !== 'ALL' ? colors.accent : colors.border,
+              backgroundColor: isSourceActive ? colors.accentSoft : colors.surface,
+              borderColor: isSourceActive ? colors.accent : colors.borderStrong,
             },
           ]}
           onPress={() => setActiveModal('source')}
-          activeOpacity={0.7}
+          activeOpacity={0.75}
+          hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+          accessibilityRole="button"
+          accessibilityLabel={sourceLabel}
         >
-          <Ionicons
-            name="funnel-outline"
-            size={12}
-            color={selectedSource !== 'ALL' ? colors.accent : colors.textSecondary}
-          />
           <Text
             style={[
               styles.chipText,
-              { color: selectedSource !== 'ALL' ? colors.accent : colors.textSecondary },
+              { color: isSourceActive ? colors.accent : colors.textPrimary },
             ]}
           >
             {sourceLabel}
           </Text>
           <Ionicons
             name="chevron-down"
-            size={12}
-            color={selectedSource !== 'ALL' ? colors.accent : colors.textSecondary}
+            size={14}
+            color={isSourceActive ? colors.accent : colors.textSecondary}
           />
         </TouchableOpacity>
 
-        {/* Status Filter Chip */}
         <TouchableOpacity
           style={[
             styles.chip,
             {
-              backgroundColor: selectedStatusId !== 'ALL' ? colors.accentSoft : colors.surface,
-              borderColor: selectedStatusId !== 'ALL' ? colors.accent : colors.border,
+              backgroundColor: isStatusActive ? colors.accentSoft : colors.surface,
+              borderColor: isStatusActive ? colors.accent : colors.borderStrong,
             },
           ]}
           onPress={() => setActiveModal('status')}
-          activeOpacity={0.7}
+          activeOpacity={0.75}
+          hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+          accessibilityRole="button"
+          accessibilityLabel={statusLabel}
         >
-          <Ionicons
-            name="radio-button-on-outline"
-            size={12}
-            color={selectedStatusId !== 'ALL' ? colors.accent : colors.textSecondary}
-          />
           <Text
             style={[
               styles.chipText,
-              { color: selectedStatusId !== 'ALL' ? colors.accent : colors.textSecondary },
+              { color: isStatusActive ? colors.accent : colors.textPrimary },
             ]}
           >
             {statusLabel}
           </Text>
           <Ionicons
             name="chevron-down"
-            size={12}
-            color={selectedStatusId !== 'ALL' ? colors.accent : colors.textSecondary}
+            size={14}
+            color={isStatusActive ? colors.accent : colors.textSecondary}
           />
         </TouchableOpacity>
 
-        {/* Sort Chip */}
         <TouchableOpacity
           style={[
             styles.chip,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.border,
+              borderColor: colors.borderStrong,
             },
           ]}
           onPress={() => setActiveModal('sort')}
-          activeOpacity={0.7}
+          activeOpacity={0.75}
+          hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('home.sortBy')}: ${sortLabel}`}
         >
-          <Ionicons name="swap-vertical-outline" size={12} color={colors.textSecondary} />
-          <Text style={[styles.chipText, { color: colors.textSecondary }]}>
-            {sortLabel}
-          </Text>
-          <Ionicons name="chevron-down" size={12} color={colors.textSecondary} />
+          <Ionicons name="swap-vertical-outline" size={14} color={colors.textSecondary} />
+          <Text style={[styles.chipText, { color: colors.textPrimary }]}>{sortLabel}</Text>
+          <Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Filter Selector Modal (Generic for Source, Status, Sort) */}
       <Modal
         visible={activeModal !== null}
         transparent
@@ -252,7 +246,7 @@ export function FilterBar({
                   },
                 ]}
               >
-                <View style={styles.modalHeader}>
+                <View style={[styles.modalHeader, { borderBottomColor: colors.borderSubtle }]}>
                   <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
                     {activeModal === 'source'
                       ? t('home.filterSource')
@@ -260,12 +254,17 @@ export function FilterBar({
                       ? t('home.filterStatus')
                       : t('home.sortBy')}
                   </Text>
-                  <TouchableOpacity onPress={() => setActiveModal(null)}>
+                  <TouchableOpacity
+                    onPress={() => setActiveModal(null)}
+                    style={styles.modalCloseBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('common.close')}
+                  >
                     <Ionicons name="close" size={20} color={colors.textSecondary} />
                   </TouchableOpacity>
                 </View>
 
-                <ScrollView style={{ maxHeight: 350 }}>
+                <ScrollView style={{ maxHeight: 360 }}>
                   {activeModal === 'source' && (
                     <>
                       <TouchableOpacity
@@ -277,8 +276,18 @@ export function FilterBar({
                           onSourceChange('ALL');
                           setActiveModal(null);
                         }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: selectedSource === 'ALL' }}
                       >
-                        <Text style={[styles.optionText, { color: colors.textPrimary }]}>
+                        <Text
+                          style={[
+                            styles.optionText,
+                            {
+                              color: colors.textPrimary,
+                              fontWeight: selectedSource === 'ALL' ? '600' : '400',
+                            },
+                          ]}
+                        >
                           {t('home.filterSource')}
                         </Text>
                         {selectedSource === 'ALL' && (
@@ -299,8 +308,18 @@ export function FilterBar({
                               onSourceChange(s.key);
                               setActiveModal(null);
                             }}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: isSelected }}
                           >
-                            <Text style={[styles.optionText, { color: colors.textPrimary }]}>
+                            <Text
+                              style={[
+                                styles.optionText,
+                                {
+                                  color: colors.textPrimary,
+                                  fontWeight: isSelected ? '600' : '400',
+                                },
+                              ]}
+                            >
                               {label}
                             </Text>
                             {isSelected && (
@@ -323,8 +342,18 @@ export function FilterBar({
                           onStatusChange('ALL');
                           setActiveModal(null);
                         }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: selectedStatusId === 'ALL' }}
                       >
-                        <Text style={[styles.optionText, { color: colors.textPrimary }]}>
+                        <Text
+                          style={[
+                            styles.optionText,
+                            {
+                              color: colors.textPrimary,
+                              fontWeight: selectedStatusId === 'ALL' ? '600' : '400',
+                            },
+                          ]}
+                        >
                           {t('home.filterStatus')}
                         </Text>
                         {selectedStatusId === 'ALL' && (
@@ -345,8 +374,18 @@ export function FilterBar({
                               onStatusChange(st.id);
                               setActiveModal(null);
                             }}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: isSelected }}
                           >
-                            <Text style={[styles.optionText, { color: colors.textPrimary }]}>
+                            <Text
+                              style={[
+                                styles.optionText,
+                                {
+                                  color: colors.textPrimary,
+                                  fontWeight: isSelected ? '600' : '400',
+                                },
+                              ]}
+                            >
                               {label}
                             </Text>
                             {isSelected && (
@@ -372,8 +411,18 @@ export function FilterBar({
                             onSortChange(opt.key);
                             setActiveModal(null);
                           }}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: isSelected }}
                         >
-                          <Text style={[styles.optionText, { color: colors.textPrimary }]}>
+                          <Text
+                            style={[
+                              styles.optionText,
+                              {
+                                color: colors.textPrimary,
+                                fontWeight: isSelected ? '600' : '400',
+                              },
+                            ]}
+                          >
                             {opt.label}
                           </Text>
                           {isSelected && (
@@ -394,95 +443,94 @@ export function FilterBar({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 10,
+    gap: 12,
     paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 4,
+    paddingTop: 12,
+    paddingBottom: 6,
   },
-  tabContainer: {
+  tabTrack: {
     flexDirection: 'row',
-    borderRadius: 12,
+    borderRadius: Radii.full,
     borderWidth: 1,
     padding: 3,
   },
   tabItem: {
     flex: 1,
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 7,
-    borderRadius: 9,
+    borderRadius: Radii.full,
     gap: 6,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   tabLabel: {
-    fontSize: 13,
-  },
-  countBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 999,
+    fontSize: 14,
   },
   countText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   chipRow: {
     flexDirection: 'row',
     gap: 8,
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
+    minHeight: 38,
+    paddingHorizontal: 14,
+    borderRadius: Radii.full,
     borderWidth: 1,
   },
   chipText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'flex-end',
   },
   modalContent: {
     width: '100%',
-    borderRadius: 18,
+    borderTopLeftRadius: Radii.xl,
+    borderTopRightRadius: Radii.xl,
     borderWidth: 1,
-    padding: 16,
+    borderBottomWidth: 0,
+    paddingBottom: 24,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
-    paddingBottom: 8,
-    borderBottomWidth: 0.5,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
   },
   modalTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
+  },
+  modalCloseBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -10,
   },
   optionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    minHeight: 48,
+    paddingHorizontal: 20,
   },
   optionText: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontSize: 15,
   },
 });
-

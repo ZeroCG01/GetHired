@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 
 import { StatusItem } from '../types';
-import { StatusColorPresets } from '../constants/theme';
+import { Radii, StatusColorPresets } from '../constants/theme';
 import { useAppTheme } from '../hooks/useAppTheme';
 
 interface StatusBadgeProps {
   status: StatusItem;
   onPress?: () => void;
+  accessibilityLabel?: string;
   showChevron?: boolean;
   size?: 'sm' | 'md';
 }
@@ -17,6 +18,7 @@ interface StatusBadgeProps {
 export function StatusBadge({
   status,
   onPress,
+  accessibilityLabel,
   showChevron = false,
   size = 'md',
 }: StatusBadgeProps) {
@@ -26,7 +28,6 @@ export function StatusBadge({
   const colorPreset = StatusColorPresets[status.colorKey] || StatusColorPresets.slate;
   const styleTokens = isDark ? colorPreset.dark : colorPreset.light;
   const label = i18n.language === 'en' ? status.labelEn : status.labelId;
-
   const isSmall = size === 'sm';
 
   const badgeContent = (
@@ -36,18 +37,17 @@ export function StatusBadge({
         {
           backgroundColor: styleTokens.bg,
           borderColor: styleTokens.border,
-          paddingHorizontal: isSmall ? 8 : 11,
-          paddingVertical: isSmall ? 3 : 5,
+          paddingHorizontal: isSmall ? 10 : 12,
+          paddingVertical: isSmall ? 4 : 6,
         },
       ]}
     >
-      <View style={[styles.dot, { backgroundColor: styleTokens.text }]} />
       <Text
         style={[
           styles.text,
           {
             color: styleTokens.text,
-            fontSize: isSmall ? 11 : 12,
+            fontSize: isSmall ? 12 : 13,
           },
         ]}
         numberOfLines={1}
@@ -59,7 +59,6 @@ export function StatusBadge({
           name="chevron-down"
           size={isSmall ? 12 : 14}
           color={styleTokens.text}
-          style={{ marginLeft: 2 }}
         />
       )}
     </View>
@@ -69,8 +68,10 @@ export function StatusBadge({
     return (
       <TouchableOpacity
         onPress={onPress}
-        activeOpacity={0.7}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        activeOpacity={0.75}
+        hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel || label}
       >
         {badgeContent}
       </TouchableOpacity>
@@ -84,19 +85,13 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 999, // full pill shape
+    borderRadius: Radii.full,
     borderWidth: 1,
     alignSelf: 'flex-start',
-    gap: 5,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    gap: 4,
   },
   text: {
-    fontWeight: '600',
-    letterSpacing: -0.2,
+    fontWeight: '500',
+    lineHeight: 16,
   },
 });
-

@@ -59,7 +59,6 @@ export function createCustomStatus(params: {
   const id = generateUUID();
   const now = new Date().toISOString();
 
-  // Find max sort order
   const maxOrderRow = db.getFirstSync<{ maxOrder: number | null }>(
     'SELECT MAX(sort_order) as maxOrder FROM statuses'
   );

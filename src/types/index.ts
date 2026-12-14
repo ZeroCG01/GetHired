@@ -15,13 +15,13 @@ export type StatusColorKey =
   | 'slate';
 
 export interface StatusItem {
-  id: string; // e.g. 'APPLIED', 'INTERVIEW', or UUID for custom
-  labelId: string; // Indonesian label
-  labelEn: string; // English label
+  id: string;
+  labelId: string;
+  labelEn: string;
   colorKey: StatusColorKey;
   group: StatusGroup;
   sortOrder: number;
-  isDefault: boolean; // true for standard 10 statuses, false for user custom
+  isDefault: boolean;
   createdAt?: string;
 }
 
@@ -47,13 +47,13 @@ export interface JobApplication {
   id: string;
   companyName: string;
   position: string;
-  source: string; // JobSourceKey or custom
+  source: string;
   sourceOther?: string | null;
-  statusId: string; // references StatusItem.id
+  statusId: string;
   appliedDate: string; // YYYY-MM-DD
   salaryMin?: number | null;
   salaryMax?: number | null;
-  salaryCurrency: string; // default 'IDR'
+  salaryCurrency: string;
   salaryPeriod?: SalaryPeriod | null;
   salaryType?: SalaryType | null;
   workType?: WorkType | null;
@@ -66,7 +66,6 @@ export interface JobApplication {
   notes?: string | null;
   createdAt: string;
   updatedAt: string;
-  // joined status details for convenience
   status?: StatusItem;
 }
 

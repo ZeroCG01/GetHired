@@ -7,7 +7,7 @@ import { View, ActivityIndicator } from 'react-native';
 import { useAppStore } from '../store/useAppStore';
 import { useAppTheme } from '../hooks/useAppTheme';
 import { getDatabase } from '../db/client';
-import '../i18n'; // initialize i18n
+import '../i18n';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 

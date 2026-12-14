@@ -5,103 +5,133 @@ import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
 
 import { useAppTheme } from '../hooks/useAppTheme';
+import { Radii } from '../constants/theme';
 
 interface EmptyStateProps {
-  isFiltered?: boolean;
-  onResetFilter?: () => void;
+  variant?: 'empty' | 'filtered' | 'error';
+  onAction?: () => void;
 }
 
-export function EmptyState({ isFiltered = false, onResetFilter }: EmptyStateProps) {
+export function EmptyState({ variant = 'empty', onAction }: EmptyStateProps) {
   const { t } = useTranslation();
   const { colors } = useAppTheme();
 
+  const isError = variant === 'error';
+  const isFiltered = variant === 'filtered';
+
+  const iconName: keyof typeof Ionicons.glyphMap = isError
+    ? 'alert-circle-outline'
+    : isFiltered
+    ? 'search-outline'
+    : 'briefcase-outline';
+
+  const title = isError
+    ? t('common.loadErrorTitle')
+    : isFiltered
+    ? t('common.emptyFilteredTitle')
+    : t('common.emptyTitle');
+
+  const subtitle = isError
+    ? t('common.loadErrorDesc')
+    : isFiltered
+    ? t('common.emptyFilteredSubtitle')
+    : t('common.emptySubtitle');
+
+  const actionLabel = isError
+    ? t('common.retry')
+    : isFiltered
+    ? t('common.resetFilter')
+    : t('common.addApplication');
+
+  const handlePress = () => {
+    if (onAction) {
+      onAction();
+      return;
+    }
+    router.push('/application/new');
+  };
+
   return (
-    <View style={styles.container}>
-      <View style={[styles.iconCircle, { backgroundColor: colors.accentSoft }]}>
-        <Ionicons
-          name={isFiltered ? 'search-outline' : 'briefcase-outline'}
-          size={36}
-          color={colors.accent}
-        />
-      </View>
+    <View style={styles.container} accessibilityRole="summary">
+      <Ionicons
+        name={iconName}
+        size={32}
+        color={isError ? colors.danger : colors.textSecondary}
+        style={styles.icon}
+      />
 
-      <Text style={[styles.title, { color: colors.textPrimary }]}>
-        {isFiltered ? 'Tidak ada hasil yang cocok' : t('common.emptyTitle')}
-      </Text>
+      <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
+      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
 
-      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-        {isFiltered
-          ? 'Coba ubah kata kunci pencarian atau reset filter kamu.'
-          : t('common.emptySubtitle')}
-      </Text>
-
-      {isFiltered && onResetFilter ? (
-        <TouchableOpacity
-          style={[styles.btn, { backgroundColor: colors.surfaceHighlight, borderColor: colors.border }]}
-          onPress={onResetFilter}
-          activeOpacity={0.8}
+      <TouchableOpacity
+        style={[
+          styles.button,
+          isFiltered || isError
+            ? {
+                backgroundColor: colors.secondaryButtonBg,
+                borderColor: colors.borderStrong,
+                borderWidth: 1,
+              }
+            : {
+                backgroundColor: colors.primaryButtonBg,
+              },
+        ]}
+        onPress={handlePress}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={actionLabel}
+      >
+        <Text
+          style={[
+            styles.buttonText,
+            {
+              color:
+                isFiltered || isError
+                  ? colors.secondaryButtonText
+                  : colors.primaryButtonText,
+            },
+          ]}
         >
-          <Text style={[styles.btnText, { color: colors.textPrimary }]}>
-            Reset Filter
-          </Text>
-        </TouchableOpacity>
-      ) : (
-        <TouchableOpacity
-          style={[styles.btn, { backgroundColor: colors.primaryButtonBg }]}
-          onPress={() => router.push('/application/new')}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="add" size={18} color={colors.primaryButtonText} />
-          <Text style={[styles.btnText, { color: colors.primaryButtonText }]}>
-            {t('common.addApplication')}
-          </Text>
-        </TouchableOpacity>
-      )}
+          {actionLabel}
+        </Text>
+      </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: 60,
+    paddingVertical: 56,
     paddingHorizontal: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
+  icon: {
+    marginBottom: 14,
   },
   title: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '600',
     textAlign: 'center',
+    letterSpacing: -0.2,
     marginBottom: 8,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 14,
     textAlign: 'center',
-    lineHeight: 18,
-    maxWidth: 280,
-    marginBottom: 20,
+    lineHeight: 22,
+    maxWidth: 300,
+    marginBottom: 24,
   },
-  btn: {
-    flexDirection: 'row',
+  button: {
+    minHeight: 48,
+    paddingHorizontal: 22,
+    borderRadius: Radii.full,
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'transparent',
+    justifyContent: 'center',
   },
-  btnText: {
-    fontSize: 13,
-    fontWeight: '700',
+  buttonText: {
+    fontSize: 15,
+    fontWeight: '500',
   },
 });
-

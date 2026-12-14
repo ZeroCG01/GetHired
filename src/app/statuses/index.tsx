@@ -11,7 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -43,6 +43,7 @@ const PRESET_COLORS: StatusColorKey[] = [
 export default function StatusesScreen() {
   const { t, i18n } = useTranslation();
   const { colors, isDark } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const triggerDataRefresh = useAppStore((state) => state.triggerDataRefresh);
 
   const [statuses, setStatuses] = useState<StatusItem[]>(() => getAllStatuses());
@@ -151,7 +152,7 @@ export default function StatusesScreen() {
   const cardSurface = isDark ? colors.surface : colors.surfaceSecondary;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <View style={[styles.header, { borderBottomColor: colors.borderSubtle }]}>
         <TouchableOpacity
           onPress={() => router.back()}
@@ -306,6 +307,7 @@ export default function StatusesScreen() {
                 {
                   backgroundColor: colors.surfaceElevated,
                   borderColor: colors.border,
+                  paddingBottom: Math.max(insets.bottom, 16) + 12,
                 },
               ]}
             >

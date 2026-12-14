@@ -14,6 +14,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StatusItem } from '../types';
 import { getAllStatuses } from '../db/statuses';
@@ -38,6 +39,7 @@ export function StatusPickerModal({
 }: StatusPickerModalProps) {
   const { t } = useTranslation();
   const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
 
   const statuses = useMemo<StatusItem[]>(() => (visible ? getAllStatuses() : []), [visible]);
   const [selectedId, setSelectedId] = useState<string>(currentStatusId);
@@ -76,6 +78,7 @@ export function StatusPickerModal({
                 {
                   backgroundColor: colors.surfaceElevated,
                   borderColor: colors.border,
+                  paddingBottom: Math.max(insets.bottom, 16) + 12,
                 },
               ]}
             >

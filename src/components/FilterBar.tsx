@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApplicationFilterTab, ApplicationSortBy, StatusItem } from '../types';
 import { useAppTheme } from '../hooks/useAppTheme';
@@ -53,6 +54,7 @@ export function FilterBar({
 }: FilterBarProps) {
   const { t, i18n } = useTranslation();
   const { colors, isDark } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const lang = (i18n.language === 'en' ? 'en' : 'id') as 'id' | 'en';
 
   const [activeModal, setActiveModal] = useState<'source' | 'status' | 'sort' | null>(null);
@@ -281,6 +283,7 @@ export function FilterBar({
                   {
                     backgroundColor: colors.surfaceElevated,
                     borderColor: colors.border,
+                    paddingBottom: Math.max(insets.bottom, 16) + 12,
                   },
                 ]}
               >

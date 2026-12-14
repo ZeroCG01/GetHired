@@ -75,18 +75,14 @@ export function initDatabase(db: SQLite.SQLiteDatabase): void {
 }
 
 function seedDefaultStatuses(db: SQLite.SQLiteDatabase): void {
-  const countRow = db.getFirstSync<{ count: number }>('SELECT COUNT(*) as count FROM statuses');
-  const count = countRow?.count ?? 0;
-
-  if (count === 0) {
-    const now = new Date().toISOString();
-    for (const item of DEFAULT_STATUSES) {
-      db.runSync(
-        `INSERT INTO statuses (id, label_id, label_en, color_key, group_name, sort_order, is_default, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
-        [item.id, item.labelId, item.labelEn, item.colorKey, item.group, item.sortOrder, now]
-      );
-    }
+  const now = new Date().toISOString();
+  // Insert any missing default status so existing installs pick up newly added stages on OTA updates.
+  for (const item of DEFAULT_STATUSES) {
+    db.runSync(
+      `INSERT OR IGNORE INTO statuses (id, label_id, label_en, color_key, group_name, sort_order, is_default, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
+      [item.id, item.labelId, item.labelEn, item.colorKey, item.group, item.sortOrder, now]
+    );
   }
 }
 

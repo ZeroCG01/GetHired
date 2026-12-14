@@ -85,9 +85,9 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: Radii.full,
     borderWidth: 1,
-    alignSelf: 'flex-start',
     gap: 4,
   },
   text: {

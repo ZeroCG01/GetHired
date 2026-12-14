@@ -56,12 +56,21 @@ export const DEFAULT_STATUSES: StatusItem[] = [
     isDefault: true,
   },
   {
+    id: 'TALENT_POOL',
+    labelId: 'Talent Pool',
+    labelEn: 'Talent Pool',
+    colorKey: 'cyan',
+    group: 'ACTIVE',
+    sortOrder: 7,
+    isDefault: true,
+  },
+  {
     id: 'ACCEPTED',
     labelId: 'Diterima',
     labelEn: 'Accepted',
-    colorKey: 'cyan',
+    colorKey: 'emerald',
     group: 'COMPLETED',
-    sortOrder: 7,
+    sortOrder: 8,
     isDefault: true,
   },
   {
@@ -70,7 +79,7 @@ export const DEFAULT_STATUSES: StatusItem[] = [
     labelEn: 'Rejected',
     colorKey: 'rose',
     group: 'COMPLETED',
-    sortOrder: 8,
+    sortOrder: 9,
     isDefault: true,
   },
   {
@@ -79,7 +88,7 @@ export const DEFAULT_STATUSES: StatusItem[] = [
     labelEn: 'Ghosted',
     colorKey: 'slate',
     group: 'COMPLETED',
-    sortOrder: 9,
+    sortOrder: 10,
     isDefault: true,
   },
   {
@@ -88,7 +97,7 @@ export const DEFAULT_STATUSES: StatusItem[] = [
     labelEn: 'Withdrawn',
     colorKey: 'orange',
     group: 'COMPLETED',
-    sortOrder: 10,
+    sortOrder: 11,
     isDefault: true,
   },
 ];

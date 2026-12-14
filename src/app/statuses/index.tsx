@@ -573,6 +573,8 @@ const styles = StyleSheet.create({
   },
   statusLeft: {
     flex: 1,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
   },
   defaultLabel: {
     fontSize: 12,
